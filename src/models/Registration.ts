@@ -1,8 +1,11 @@
 import mongoose, { Schema, type Model, type Types } from "mongoose";
-import { registrationOptions } from "@/lib/registration-options";
+import { legacyCombinedBranch, registrationOptions } from "@/lib/registration-options";
 import type { AcademicDetails } from "@/lib/validation";
 
 export type StoredEvent = "agentic-ai" | "dsa" | "english-speaking";
+export type StoredAcademicDetails = Omit<AcademicDetails, "branch"> & {
+  branch: AcademicDetails["branch"] | typeof legacyCombinedBranch;
+};
 
 interface Registration {
   student: Types.ObjectId;
@@ -10,7 +13,7 @@ interface Registration {
   registrationId: string;
   status: "registered" | "cancelled";
   team: Types.ObjectId | null;
-  academics?: Partial<AcademicDetails>;
+  academics?: Partial<StoredAcademicDetails>;
   createdAt: Date;
 }
 
@@ -23,7 +26,7 @@ const RegistrationSchema = new Schema<Registration>(
     team: { type: Schema.Types.ObjectId, ref: "Team", default: null },
     academics: {
       course: { type: String, enum: [...registrationOptions.course] },
-      branch: { type: String, enum: [...registrationOptions.branch] },
+      branch: { type: String, enum: [...registrationOptions.branch, legacyCombinedBranch] },
       batch: { type: String, enum: [...registrationOptions.batch] },
     },
   },

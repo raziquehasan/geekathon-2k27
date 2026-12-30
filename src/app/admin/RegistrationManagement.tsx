@@ -3,7 +3,7 @@
 import { ArrowDownToLine, Search, UsersRound } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { events, eventSlugs, type EventSlug } from "@/lib/events";
-import { registrationOptions } from "@/lib/registration-options";
+import { legacyCombinedBranch, registrationOptions } from "@/lib/registration-options";
 import {
   adminRequest, errorMessage, formatTimestamp, useAdminData, type Participant, type Registration, type Team,
 } from "./admin-data";
@@ -178,8 +178,12 @@ export function Registrations({ initialSearch, fixedEvent, initialEvent, notify 
         </label>
         <label className={styles.field}>
           <span>Branch</span>
-          <input value={filters.branch} onChange={(event) => setFilters({ ...filters, branch: event.target.value })} />
+          <input list="registration-branch-options" value={filters.branch} onChange={(event) => setFilters({ ...filters, branch: event.target.value })} />
         </label>
+        <datalist id="registration-branch-options">
+          {registrationOptions.branch.map((branch) => <option key={branch} value={branch} />)}
+          <option value={legacyCombinedBranch} label="Existing registrations" />
+        </datalist>
         <label className={styles.field}>
           <span>Semester or year</span>
           <input value={filters.semester} onChange={(event) => setFilters({ ...filters, semester: event.target.value })} />

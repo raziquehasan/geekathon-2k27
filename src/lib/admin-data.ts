@@ -1,12 +1,12 @@
 import type { Types } from "mongoose";
 import Student from "@/models/Student";
 import Team from "@/models/Team";
-import Registration from "@/models/Registration";
+import Registration, { type StoredAcademicDetails } from "@/models/Registration";
 import connectDB from "./mongodb";
 import { eventSlugs, events, institution, type EventSlug } from "./events";
 import { ApiError, hasMongoCode } from "./http";
 import { registrationDatabase, studentIdentity, toPublicEvent, toStoredEvent } from "./registration-data";
-import type { AcademicDetails, ParticipantEdit } from "./validation";
+import type { ParticipantEdit } from "./validation";
 
 type StudentRecord = {
   _id: Types.ObjectId;
@@ -21,7 +21,7 @@ type StudentRecord = {
   rollNumber: string;
 };
 
-function studentData(student: StudentRecord | null, academics?: Partial<AcademicDetails>) {
+function studentData(student: StudentRecord | null, academics?: Partial<StoredAcademicDetails>) {
   if (!student) return null;
   return {
     _id: String(student._id),

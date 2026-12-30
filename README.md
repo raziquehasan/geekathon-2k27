@@ -28,7 +28,7 @@ All three competitions require students to select their academic details. For Ag
 | Field | Available options |
 | --- | --- |
 | Course | B.Tech, Diploma |
-| Branch | Computer Science and Engineering (CSE Core), Artificial Intelligence and Data Science (AI & DS), Civil Engineering, Mechanical Engineering, Electrical Engineering |
+| Branch | Computer Science and Engineering (CSE Core), Artificial Intelligence (AI), Data Science (DS), Civil Engineering, Mechanical Engineering, Electrical Engineering |
 | Batch | 2023, 2024, 2025, 2026 |
 
 Batch represents the admission year, not the graduation year. The frontend and API use shared validation options to reject unsupported selections.
@@ -39,7 +39,7 @@ The Public Speaking Competition retains its existing event URL and internal iden
 
 ## Admin capabilities
 
-- View and filter registrations, including course information.
+- View and filter registrations by course and branch, including the former combined AI & DS branch on historical records.
 - Inspect participant and team details.
 - Export registration CSVs with Course and Batch.
 - Manage event registration availability, schedules, announcements, problem statements, and Core Team visibility.
