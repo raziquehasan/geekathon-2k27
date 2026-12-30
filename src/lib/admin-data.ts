@@ -1,12 +1,13 @@
 import type { Types } from "mongoose";
 import Student from "@/models/Student";
 import Team from "@/models/Team";
-import Registration from "@/models/Registration";
+import Registration, { type StoredAcademicDetails } from "@/models/Registration";
 import connectDB from "./mongodb";
 import { eventSlugs, events, institution, type EventSlug } from "./events";
 import { ApiError, hasMongoCode } from "./http";
-import { registrationDatabase, studentIdentity, toPublicEvent, toStoredEvent } from "./registration-data";
-import type { AcademicDetails, ParticipantEdit } from "./validation";
+import { matchingStudents, registrationDatabase, toPublicEvent, toStoredEvent } from "./registration-data";
+import { semestersForCourse } from "./registration-options";
+import type { ParticipantEdit } from "./validation";
 
 type StudentRecord = {
   _id: Types.ObjectId;
@@ -21,7 +22,7 @@ type StudentRecord = {
   rollNumber: string;
 };
 
-function studentData(student: StudentRecord | null, academics?: Partial<AcademicDetails>) {
+function studentData(student: StudentRecord | null, academics?: Partial<StoredAcademicDetails>) {
   if (!student) return null;
   return {
     _id: String(student._id),
@@ -32,7 +33,9 @@ function studentData(student: StudentRecord | null, academics?: Partial<Academic
     course: academics?.course ?? null,
     branch: academics?.branch ?? student.branch,
     batch: academics?.batch ?? student.batch ?? null,
-    semesterOrYear: student.semesterOrYear ?? (student.semester ? `Semester ${student.semester}` : student.batch ?? ""),
+    semester: academics?.semester ?? null,
+    semesterOrYear: academics?.semester ? `Semester ${academics.semester}` :
+      student.semesterOrYear ?? (student.semester ? `Semester ${student.semester}` : student.batch ?? ""),
     rollNumber: student.rollNumber,
   };
 }
@@ -123,20 +126,24 @@ export async function listTeams() {
   }));
 }
 
-export async function editRegistration(id: string, { course, branch, batch, ...participant }: ParticipantEdit) {
+export async function editRegistration(id: string, { course, branch, batch, semester, ...participant }: ParticipantEdit) {
   const mongoose = await registrationDatabase();
-  const { collegeKey, alternatives } = studentIdentity(participant);
   try {
     return await mongoose.connection.transaction(async (session) => {
       const registration = await Registration.findById(id).session(session);
       if (!registration) throw new ApiError(404, "Registration not found.");
-      const conflict = await Student.exists({ _id: { $ne: registration.student }, $or: alternatives }).session(session);
-      if (conflict) throw new ApiError(409, "The email or college roll number belongs to another participant.");
+      const nextSemester = semester ?? registration.academics?.semester;
+      const nextCourse = course ?? registration.academics?.course;
+      if (nextSemester && !semestersForCourse(nextCourse).includes(nextSemester)) {
+        throw new ApiError(400, "Select a semester available for the participant's course.");
+      }
+      const { collegeKey, emailMatch, rollMatches } = await matchingStudents(participant, session, registration.student);
+      if (emailMatch || rollMatches.length) throw new ApiError(409, "The email or college roll number belongs to another participant.");
       const student = await Student.findByIdAndUpdate(registration.student, {
         $set: { ...participant, collegeKey },
       }, { new: true, runValidators: true, session }).lean();
       if (!student) throw new ApiError(404, "Participant not found.");
-      for (const [field, value] of Object.entries({ course, branch, batch })) {
+      for (const [field, value] of Object.entries({ course, branch, batch, semester })) {
         if (value !== undefined) registration.set(`academics.${field}`, value);
       }
       if (registration.isModified("academics")) await registration.save({ session });
@@ -187,7 +194,7 @@ function csvCell(value: string | null | undefined) {
 export async function registrationsCsv(filters: URLSearchParams) {
   const registrations = await listRegistrations(filters);
   const headings = ["Registration ID", "Competition", "Status", "Full name", "Email", "Phone", "College",
-    "Branch", "Semester or year", "Roll number", "Team", "Team code", "Registered at (UTC)", "Course", "Batch"];
+    "Branch", "Semester", "Roll number", "Team", "Team code", "Registered at (UTC)", "Course", "Batch"];
   const rows = registrations.map(({ registrationId, event, status, student, team, createdAt }) => [
     registrationId, events[event].title, status, student?.fullName, student?.email, student?.phone,
     student?.college, student?.branch, student?.semesterOrYear, student?.rollNumber, team?.teamName,

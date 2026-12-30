@@ -17,7 +17,7 @@ Geeky MACET’s college event portal for the Agentic AI Project Showcase, DSA Co
 ## Features
 
 - Responsive event website with three competitions.
-- Student registration without accounts, including AI team creation and joining via team codes. Course, branch, and batch are required, and batch means the student's admission year for either course.
+- Student registration without accounts, including AI team creation and joining via team codes. Course, branch, batch, and semester are required.
 - Authenticated admin dashboard for registrations, CSV exports, event settings, announcements, problem statements, and core team management.
 - MongoDB Atlas persistence and dynamic public content.
 
@@ -28,20 +28,21 @@ All three competitions require students to select their academic details. For Ag
 | Field | Available options |
 | --- | --- |
 | Course | B.Tech, Diploma |
-| Branch | Computer Science and Engineering (CSE Core), Artificial Intelligence and Data Science (AI & DS), Civil Engineering, Mechanical Engineering, Electrical Engineering |
+| Branch | Computer Science and Engineering (CSE Core), Artificial Intelligence (AI), Data Science (DS), Civil Engineering, Mechanical Engineering, Electrical Engineering |
 | Batch | 2023, 2024, 2025, 2026 |
+| Semester | B.Tech semesters 1–8 and Diploma semesters 1–6 |
 
-Batch represents the admission year, not the graduation year. The frontend and API use shared validation options to reject unsupported selections.
+Batch represents the admission year. The Semester dropdown updates when the student selects a course, and the API enforces the same course limits.
 
-Agentic AI teams support one to six members. Leaders create a team and members join using its unique team code. Duplicate registration and team capacity checks are enforced by the backend.
+Agentic AI teams support one to six members. Leaders create a team and members join using its unique team code. A student's roll number or registration number within their college allows one registration per competition and one Agentic AI team. The same student can enter different competitions. Duplicate checks use the number even if the student supplies a different email address or phone number. MongoDB unique indexes enforce these limits during concurrent requests.
 
 The Public Speaking Competition retains its existing event URL and internal identifier for backward compatibility. Historical registration records retain their original academic details.
 
 ## Admin capabilities
 
-- View and filter registrations, including course information.
+- View and filter registrations by course, branch, and semester. Historical records retain their original branch and semester or year text.
 - Inspect participant and team details.
-- Export registration CSVs with Course and Batch.
+- Export registration CSVs with Course, Batch, and Semester.
 - Manage event registration availability, schedules, announcements, problem statements, and Core Team visibility.
 
 ## Tech stack

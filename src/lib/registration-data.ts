@@ -43,39 +43,25 @@ function normalizeCollege(college: string) {
   return ["macet", "macet patna", macet, `${macet} patna`].includes(key) ? "macet" : key || college.toLowerCase();
 }
 
-function studentRoll(rollNumber: string, collegeKey: string) {
-  const current = { rollNumber, collegeKey };
-  if (collegeKey !== "macet") return current;
-  return { $or: [current, { rollNumber, collegeKey: { $exists: false }, college: { $exists: false } }] };
-}
-
-export function studentIdentity(participant: Pick<ParticipantInput, "college" | "email" | "rollNumber">) {
+export async function matchingStudents(
+  participant: Pick<ParticipantInput, "college" | "email" | "rollNumber">,
+  session: ClientSession,
+  excluding?: Types.ObjectId,
+) {
   const collegeKey = normalizeCollege(participant.college);
+  const candidates = await Student.find({
+    ...(excluding && { _id: { $ne: excluding } }),
+    $or: [
+      { email: participant.email },
+      { rollNumber: participant.rollNumber, collegeKey: { $in: [collegeKey, null] } },
+    ],
+  }).session(session);
   return {
     collegeKey,
-    alternatives: [
-      { email: participant.email },
-      studentRoll(participant.rollNumber, collegeKey),
-    ],
+    emailMatch: candidates.find((student) => student.email === participant.email),
+    rollMatches: candidates.filter((student) => student.rollNumber === participant.rollNumber &&
+      (student.collegeKey ?? normalizeCollege(student.college ?? institution)) === collegeKey),
   };
-}
-
-async function findOrCreateStudent(participant: Omit<ParticipantInput, "course" | "batch">, session: ClientSession) {
-  const { collegeKey, alternatives } = studentIdentity(participant);
-  const matches = await Student.find({ $or: alternatives }).limit(2).session(session);
-  const student = matches[0];
-  if (!student) {
-    const [created] = await Student.create([{ ...participant, collegeKey }], { session });
-    return created;
-  }
-  const existingCollege = student.collegeKey ?? normalizeCollege(student.college ?? institution);
-  if (matches.length !== 1 || student.email !== participant.email ||
-    student.rollNumber !== participant.rollNumber || existingCollege !== collegeKey) {
-    throw new ApiError(409, "The email and college roll number conflict with an existing record. Check your details or contact the organizers.");
-  }
-  // Taking a write lock also serializes a registration against deletion of the last record for this student.
-  await Student.updateOne({ _id: student._id }, { $inc: { __v: 1 } }, { session });
-  return student;
 }
 
 type RegistrationRequest =
@@ -93,13 +79,29 @@ async function registerInTransaction(input: RegistrationRequest, session: Client
   const settings = await getEventSettings(session);
   if (!settings.events[event].registrationOpen) throw new ApiError(409, "Registration for this competition is currently closed.");
 
-  const { course, batch, ...participant } = input.participant;
-  const student = await findOrCreateStudent(participant, session);
-  if (await Registration.exists({ student: student._id, event: storedEvent }).session(session)) {
-    throw new ApiError(409, "This student is already registered for this competition.");
+  const { course, batch, semester, ...participant } = input.participant;
+  const { collegeKey, emailMatch, rollMatches } = await matchingStudents(participant, session);
+  let student = rollMatches[0];
+  if (student) {
+    const ids = rollMatches.map(({ _id }) => _id);
+    if (await Registration.exists({ student: { $in: ids }, event: storedEvent }).session(session)) {
+      throw new ApiError(409, "This roll number or registration number is already registered for this competition.");
+    }
+    if (event === "agentic-ai" && await Team.exists({
+      $or: [{ members: { $in: ids } }, { leader: { $in: ids } }],
+    }).session(session)) {
+      throw new ApiError(409, "This roll number or registration number already belongs to an Agentic AI team.");
+    }
   }
-  if (event === "agentic-ai" && await Team.exists({ members: student._id }).session(session)) {
-    throw new ApiError(409, "This student already belongs to an Agentic AI team.");
+  if (rollMatches.length > 1 || (emailMatch && !student?._id.equals(emailMatch._id))) {
+    throw new ApiError(409, "The email and college roll number conflict with an existing record. Check your details or contact the organizers.");
+  }
+  if (student) {
+    // Serialize concurrent registrations and deletion without replacing an existing student's contact details.
+    const locked = await Student.updateOne({ _id: student._id }, { $inc: { __v: 1 } }, { session });
+    if (!locked.matchedCount) throw new ApiError(409, "This student record changed. Please submit your registration again.");
+  } else {
+    [student] = await Student.create([{ ...participant, semester: Number(semester), collegeKey }], { session });
   }
 
   let team: Types.ObjectId | null = null;
@@ -128,7 +130,7 @@ async function registerInTransaction(input: RegistrationRequest, session: Client
   }
   const registrationId = `GK27-${randomCode(7)}`;
   // Store submitted selections with this entry, including for students who registered before the dropdowns.
-  const academics = { course, branch: participant.branch, batch };
+  const academics = { course, branch: participant.branch, batch, semester };
   await Registration.create([{ student: student._id, event: storedEvent, registrationId, team, academics }], { session });
   return teamCode ? { registrationId, teamCode } : { registrationId };
 }

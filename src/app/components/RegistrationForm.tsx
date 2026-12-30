@@ -2,18 +2,18 @@
 
 import { useEffect, useRef, useState, type HTMLInputTypeAttribute } from "react";
 import Link from "next/link";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { ArrowRight, CircleCheck, Copy, LoaderCircle } from "lucide-react";
 import type { EventSlug } from "@/lib/events";
-import { registrationOptions } from "@/lib/registration-options";
+import { registrationOptions, semestersForCourse } from "@/lib/registration-options";
 import { participantSchema, type ParticipantInput } from "@/lib/validation";
 
 type Mode = "individual" | "create-team" | "join-team";
-type FormValues = ParticipantInput & { teamName?: string; teamCode?: string };
+type FormValues = Omit<ParticipantInput, "semester"> & { semester: ParticipantInput["semester"] | ""; teamName?: string; teamCode?: string };
 type Confirmation = { registrationId: string; teamCode?: string };
 
-const fields: { name: keyof ParticipantInput; label: string; type?: HTMLInputTypeAttribute; autoComplete?: string; placeholder?: string; options?: readonly string[] }[] = [
+const fields: { name: keyof ParticipantInput; label: string; type?: HTMLInputTypeAttribute; autoComplete?: string; options?: readonly string[] }[] = [
   { name: "fullName", label: "Full name", autoComplete: "name" },
   { name: "email", label: "Email address", type: "email", autoComplete: "email" },
   { name: "phone", label: "Phone number", type: "tel", autoComplete: "tel" },
@@ -21,7 +21,7 @@ const fields: { name: keyof ParticipantInput; label: string; type?: HTMLInputTyp
   { name: "course", label: "Course", options: registrationOptions.course },
   { name: "branch", label: "Branch", options: registrationOptions.branch },
   { name: "batch", label: "Batch", options: registrationOptions.batch },
-  { name: "semesterOrYear", label: "Semester or year", placeholder: "Semester 4 or Year 2" },
+  { name: "semester", label: "Semester" },
   { name: "rollNumber", label: "Roll number or registration number" },
 ];
 
@@ -68,7 +68,13 @@ function RegistrationConfirmation({ confirmation, mode }: { confirmation: Confir
 export default function RegistrationForm({ event }: { event: EventSlug }) {
   const [mode, setMode] = useState<Mode>(event === "agentic-ai" ? "create-team" : "individual");
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
-  const { register, handleSubmit, setError, clearErrors, formState: { errors, isSubmitting } } = useForm<FormValues>();
+  const { control, register, handleSubmit, getValues, setValue, setError, clearErrors, formState: { errors, isSubmitting } } = useForm<FormValues>();
+  const course = useWatch({ control, name: "course" });
+
+  function updateSemester(course: string) {
+    if (!semestersForCourse(course).includes(getValues("semester"))) setValue("semester", "");
+    clearErrors("semester");
+  }
 
   async function submit({ teamName, teamCode, ...participant }: FormValues) {
     clearErrors("root");
@@ -146,7 +152,9 @@ export default function RegistrationForm({ event }: { event: EventSlug }) {
               {errors.teamCode && <p className="field-error" id="teamCode-error">{errors.teamCode.message}</p>}
             </div>
           )}
-          {fields.map(({ name, label, type, autoComplete, placeholder, options }) => {
+          {fields.map(({ name, label, type, autoComplete, options: fieldOptions }) => {
+            const options = name === "semester" ? semestersForCourse(course) : fieldOptions;
+            const chooseCourseFirst = name === "semester" && !course;
             const prompt = `Select your ${label.toLowerCase()}`;
             const describedBy = [name === "batch" && "batch-hint", errors[name] && `${name}-error`].filter(Boolean).join(" ");
             const attributes = {
@@ -154,18 +162,21 @@ export default function RegistrationForm({ event }: { event: EventSlug }) {
               required: true,
               "aria-invalid": Boolean(errors[name]),
               "aria-describedby": describedBy || undefined,
-              ...register(name, { required: options ? `${prompt}.` : `Enter your ${label.toLowerCase()}.` }),
+              ...register(name, {
+                required: options ? `${prompt}.` : `Enter your ${label.toLowerCase()}.`,
+                onChange: name === "course" ? (event) => updateSemester(event.target.value) : undefined,
+              }),
             };
 
             return (
               <div key={name} className="form-field">
                 <label htmlFor={name}>{label}</label>
                 {options ? (
-                  <select {...attributes} defaultValue="">
-                    <option value="" disabled>{prompt}</option>
-                    {options.map((option) => <option key={option} value={option}>{option}</option>)}
+                  <select {...attributes} defaultValue="" disabled={chooseCourseFirst}>
+                    <option value="" disabled>{chooseCourseFirst ? "Select your course first" : prompt}</option>
+                    {options.map((option) => <option key={option} value={option}>{name === "semester" ? `Semester ${option}` : option}</option>)}
                   </select>
-                ) : <input {...attributes} type={type ?? "text"} autoComplete={autoComplete} placeholder={placeholder} />}
+                ) : <input {...attributes} type={type ?? "text"} autoComplete={autoComplete} />}
                 {name === "batch" && <p className="field-hint" id="batch-hint">Your admission year.</p>}
                 {errors[name] && <p className="field-error" id={`${name}-error`}>{errors[name].message}</p>}
               </div>
