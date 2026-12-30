@@ -21,6 +21,29 @@ Geeky MACET’s college event portal for the Agentic AI Project Showcase, DSA Co
 - Authenticated admin dashboard for registrations, CSV exports, event settings, announcements, problem statements, and core team management.
 - MongoDB Atlas persistence and dynamic public content.
 
+## Registration
+
+All three competitions require students to select their academic details. For Agentic AI, this applies to both team leaders and team members.
+
+| Field | Available options |
+| --- | --- |
+| Course | B.Tech, Diploma |
+| Branch | Computer Science and Engineering (CSE Core), Artificial Intelligence and Data Science (AI & DS), Civil Engineering, Mechanical Engineering, Electrical Engineering |
+| Batch | 2023, 2024, 2025, 2026 |
+
+Batch represents the admission year, not the graduation year. The frontend and API use shared validation options to reject unsupported selections.
+
+Agentic AI teams support one to six members. Leaders create a team and members join using its unique team code. Duplicate registration and team capacity checks are enforced by the backend.
+
+The Public Speaking Competition retains its existing event URL and internal identifier for backward compatibility. Historical registration records retain their original academic details.
+
+## Admin capabilities
+
+- View and filter registrations, including course information.
+- Inspect participant and team details.
+- Export registration CSVs with Course and Batch.
+- Manage event registration availability, schedules, announcements, problem statements, and Core Team visibility.
+
 ## Tech stack
 
 Next.js App Router, TypeScript, React, MongoDB Atlas, Mongoose, and Vercel.
@@ -71,6 +94,18 @@ Import the repository into Vercel using the Next.js preset and a compatible Node
 - `SITE_URL`
 
 For individual Vercel environment variable fields, enter raw values without surrounding quotes or dotenv-specific dollar-sign escapes. Never commit actual credentials. Verify connectivity using [the production health endpoint](https://geekathon-2k27.vercel.app/api/health).
+
+## Contributing
+
+Start from the latest main branch and create a separate feature branch:
+
+```bash
+git switch main
+git pull --ff-only origin main
+git switch -c feature/your-change
+```
+
+Run the checks below before pushing your branch and opening a pull request. Review changes before merging into main. The connected Vercel project deploys updates from main.
 
 ## Checks
 
