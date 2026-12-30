@@ -49,7 +49,7 @@ function studentRoll(rollNumber: string, collegeKey: string) {
   return { $or: [current, { rollNumber, collegeKey: { $exists: false }, college: { $exists: false } }] };
 }
 
-export function studentIdentity(participant: ParticipantInput) {
+export function studentIdentity(participant: Pick<ParticipantInput, "college" | "email" | "rollNumber">) {
   const collegeKey = normalizeCollege(participant.college);
   return {
     collegeKey,
@@ -60,7 +60,7 @@ export function studentIdentity(participant: ParticipantInput) {
   };
 }
 
-async function findOrCreateStudent(participant: ParticipantInput, session: ClientSession) {
+async function findOrCreateStudent(participant: Omit<ParticipantInput, "course" | "batch">, session: ClientSession) {
   const { collegeKey, alternatives } = studentIdentity(participant);
   const matches = await Student.find({ $or: alternatives }).limit(2).session(session);
   const student = matches[0];
@@ -93,7 +93,8 @@ async function registerInTransaction(input: RegistrationRequest, session: Client
   const settings = await getEventSettings(session);
   if (!settings.events[event].registrationOpen) throw new ApiError(409, "Registration for this competition is currently closed.");
 
-  const student = await findOrCreateStudent(input.participant, session);
+  const { course, batch, ...participant } = input.participant;
+  const student = await findOrCreateStudent(participant, session);
   if (await Registration.exists({ student: student._id, event: storedEvent }).session(session)) {
     throw new ApiError(409, "This student is already registered for this competition.");
   }
@@ -126,7 +127,9 @@ async function registerInTransaction(input: RegistrationRequest, session: Client
     team = joined._id;
   }
   const registrationId = `GK27-${randomCode(7)}`;
-  await Registration.create([{ student: student._id, event: storedEvent, registrationId, team }], { session });
+  // Store submitted selections with this entry, including for students who registered before the dropdowns.
+  const academics = { course, branch: participant.branch, batch };
+  await Registration.create([{ student: student._id, event: storedEvent, registrationId, team, academics }], { session });
   return teamCode ? { registrationId, teamCode } : { registrationId };
 }
 

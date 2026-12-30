@@ -15,12 +15,16 @@ export const events = {
     venue: "Computer Lab",
   },
   "english-speaking": {
-    title: "English Speaking Competition",
+    title: "Public Speaking Competition",
     description: "Take the stage and express your ideas with confidence, clarity and effective presentation.",
     format: "Individual",
     venue: "Seminar Hall",
   },
 } satisfies Record<EventSlug, { title: string; description: string; format: string; venue: string }>;
+
+export function updateCompetitionTitle(text: string) {
+  return text.replace(/\bEnglish Speaking Competition\b/gi, events["english-speaking"].title);
+}
 
 export interface CompetitionSettings {
   registrationOpen: boolean;

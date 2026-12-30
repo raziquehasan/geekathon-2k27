@@ -1,6 +1,6 @@
 # Geekathon 2K27
 
-Geeky MACET’s college event portal for the Agentic AI Project Showcase, DSA Coding Challenge, and English Speaking Competition at MACET, Patna.
+Geeky MACET’s college event portal for the Agentic AI Project Showcase, DSA Coding Challenge, and Public Speaking Competition at MACET, Patna.
 
 ## Live website
 
@@ -17,7 +17,7 @@ Geeky MACET’s college event portal for the Agentic AI Project Showcase, DSA Co
 ## Features
 
 - Responsive event website with three competitions.
-- Student registration without accounts, including AI team creation and joining via team codes.
+- Student registration without accounts, including AI team creation and joining via team codes. Course, branch, and batch are required, and batch means the student's admission year for either course.
 - Authenticated admin dashboard for registrations, CSV exports, event settings, announcements, problem statements, and core team management.
 - MongoDB Atlas persistence and dynamic public content.
 

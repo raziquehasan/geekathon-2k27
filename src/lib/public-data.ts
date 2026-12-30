@@ -6,7 +6,7 @@ import ProblemStatement from "@/models/ProblemStatement";
 import Announcement from "@/models/Announcement";
 import CoreTeamMember from "@/models/CoreTeamMember";
 import { serializeCoreTeamMember } from "./core-team";
-import { defaultSettings, type SiteSettings } from "./events";
+import { defaultSettings, updateCompetitionTitle, type SiteSettings } from "./events";
 
 export const settingsId = "geekathon-2k27";
 
@@ -56,8 +56,8 @@ export async function getPublishedAnnouncements() {
   const announcements = await Announcement.find({ published: true }).sort({ updatedAt: -1 }).lean();
   return announcements.map((item) => ({
     _id: String(item._id),
-    title: item.title,
-    body: item.body,
+    title: updateCompetitionTitle(item.title),
+    body: updateCompetitionTitle(item.body),
     published: item.published,
     updatedAt: publicUpdateDate(item),
   }));

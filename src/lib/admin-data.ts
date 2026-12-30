@@ -6,7 +6,7 @@ import connectDB from "./mongodb";
 import { eventSlugs, events, institution, type EventSlug } from "./events";
 import { ApiError, hasMongoCode } from "./http";
 import { registrationDatabase, studentIdentity, toPublicEvent, toStoredEvent } from "./registration-data";
-import type { ParticipantInput } from "./validation";
+import type { AcademicDetails, ParticipantEdit } from "./validation";
 
 type StudentRecord = {
   _id: Types.ObjectId;
@@ -21,7 +21,7 @@ type StudentRecord = {
   rollNumber: string;
 };
 
-function studentData(student: StudentRecord | null) {
+function studentData(student: StudentRecord | null, academics?: Partial<AcademicDetails>) {
   if (!student) return null;
   return {
     _id: String(student._id),
@@ -29,7 +29,9 @@ function studentData(student: StudentRecord | null) {
     email: student.email,
     phone: student.phone,
     college: student.college ?? institution,
-    branch: student.branch,
+    course: academics?.course ?? null,
+    branch: academics?.branch ?? student.branch,
+    batch: academics?.batch ?? student.batch ?? null,
     semesterOrYear: student.semesterOrYear ?? (student.semester ? `Semester ${student.semester}` : student.batch ?? ""),
     rollNumber: student.rollNumber,
   };
@@ -55,6 +57,7 @@ export async function listRegistrations(filters: URLSearchParams, limit?: number
 
   const filter = (name: string) => filters.get(name)?.trim().slice(0, 200).toLowerCase() ?? "";
   const search = filter("q");
+  const course = filter("course");
   const branch = filter("branch");
   const college = filter("college");
   const semester = filter("semester");
@@ -65,11 +68,12 @@ export async function listRegistrations(filters: URLSearchParams, limit?: number
     registrationId: row.registrationId,
     status: row.status,
     createdAt: row.createdAt.toISOString(),
-    student: studentData(row.student),
+    student: studentData(row.student, row.academics),
     team: row.team ? { ...row.team, _id: String(row.team._id) } : null,
   })).filter(({ student, registrationId }) => {
     const available = [registrationId, student?.fullName, student?.email, student?.phone];
     return (!search || available.some((value) => value?.toLowerCase().includes(search))) &&
+      (!course || student?.course?.toLowerCase() === course) &&
       (!branch || student?.branch.toLowerCase().includes(branch)) &&
       (!college || student?.college.toLowerCase().includes(college)) &&
       (!semester || student?.semesterOrYear.toLowerCase().includes(semester));
@@ -113,13 +117,13 @@ export async function listTeams() {
     teamName: team.teamName,
     teamCode: team.teamCode,
     leader: studentData(team.leader),
-    members: team.members.map(studentData).filter((student) => student !== null),
+    members: team.members.map((member) => studentData(member)).filter((student) => student !== null),
     createdAt: team.createdAt.toISOString(),
     status: team.status,
   }));
 }
 
-export async function editRegistration(id: string, participant: ParticipantInput) {
+export async function editRegistration(id: string, { course, branch, batch, ...participant }: ParticipantEdit) {
   const mongoose = await registrationDatabase();
   const { collegeKey, alternatives } = studentIdentity(participant);
   try {
@@ -132,7 +136,11 @@ export async function editRegistration(id: string, participant: ParticipantInput
         $set: { ...participant, collegeKey },
       }, { new: true, runValidators: true, session }).lean();
       if (!student) throw new ApiError(404, "Participant not found.");
-      return studentData(student);
+      for (const [field, value] of Object.entries({ course, branch, batch })) {
+        if (value !== undefined) registration.set(`academics.${field}`, value);
+      }
+      if (registration.isModified("academics")) await registration.save({ session });
+      return studentData(student, registration.academics);
     });
   } catch (error) {
     if (hasMongoCode(error, 11000)) throw new ApiError(409, "The email or college roll number belongs to another participant.");
@@ -179,11 +187,11 @@ function csvCell(value: string | null | undefined) {
 export async function registrationsCsv(filters: URLSearchParams) {
   const registrations = await listRegistrations(filters);
   const headings = ["Registration ID", "Competition", "Status", "Full name", "Email", "Phone", "College",
-    "Branch", "Semester or year", "Roll number", "Team", "Team code", "Registered at (UTC)"];
+    "Branch", "Semester or year", "Roll number", "Team", "Team code", "Registered at (UTC)", "Course", "Batch"];
   const rows = registrations.map(({ registrationId, event, status, student, team, createdAt }) => [
     registrationId, events[event].title, status, student?.fullName, student?.email, student?.phone,
     student?.college, student?.branch, student?.semesterOrYear, student?.rollNumber, team?.teamName,
-    team?.teamCode, createdAt,
+    team?.teamCode, createdAt, student?.course, student?.batch,
   ]);
   return [headings, ...rows].map((values) => values.map(csvCell).join(",")).join("\r\n");
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, CalendarDays, Code2, Cpu, MapPin, Mic, Network, UserRound, Users } from "lucide-react";
-import { eventSlugs, events, type EventSlug, defaultSettings } from "@/lib/events";
+import { defaultSettings, events, eventSlugs, updateCompetitionTitle, type EventSlug } from "@/lib/events";
 import CompetitionArt from "./CompetitionArt";
 
 export const eventTheme = {
@@ -95,7 +95,7 @@ export function EventTimeline({ settings }: { settings: typeof defaultSettings }
         <div><p className="eyebrow">{settings.datesConfirmed ? "Event dates" : "Proposed event dates"}</p><h3>{settings.dates}</h3><p>Maulana Azad College of Engineering &amp; Technology, Patna</p></div>
       </li>
       {schedule.map((line, index) =>
-        <li className="timeline-item" key={index}><span className="timeline-dot" aria-hidden="true" /><div><p className="timeline-entry">{line}</p></div></li>
+        <li className="timeline-item" key={index}><span className="timeline-dot" aria-hidden="true" /><div><p className="timeline-entry">{updateCompetitionTitle(line)}</p></div></li>
       )}
       {eventSlots.map((slug) => {
         const { dates, timing, venue } = settings.events[slug];

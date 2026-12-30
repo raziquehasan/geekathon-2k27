@@ -9,7 +9,9 @@ export interface Participant {
   email: string;
   phone: string;
   college: string;
+  course: string | null;
   branch: string;
+  batch: string | null;
   semesterOrYear: string;
   rollNumber: string;
 }
