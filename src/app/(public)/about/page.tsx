@@ -18,7 +18,7 @@ export default function AboutPage() {
         <div className="about-copy">
           <section>
             <h2>What you’ll do</h2>
-            <p>The Agentic AI Project Showcase focuses on building and demonstrating a working prototype. The DSA Coding Challenge tests how students reason through programming problems. The English Speaking Competition focuses on clarity, confidence, and presentation.</p>
+            <p>The Agentic AI Project Showcase focuses on building and demonstrating a working prototype. The DSA Coding Challenge tests how students reason through programming problems. The Public Speaking Competition focuses on clarity, confidence, and presentation.</p>
           </section>
           <section>
             <h2>Meet Geeky MACET</h2>

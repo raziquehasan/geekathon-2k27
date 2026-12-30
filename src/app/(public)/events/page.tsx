@@ -6,7 +6,7 @@ import { defaultSettings } from "@/lib/events";
 
 export const metadata: Metadata = {
   title: "Events",
-  description: "Explore the Agentic AI Project Showcase, DSA Coding Challenge, and English Speaking Competition.",
+  description: "Explore the Agentic AI Project Showcase, DSA Coding Challenge, and Public Speaking Competition.",
 };
 
 async function CompetitionList() {

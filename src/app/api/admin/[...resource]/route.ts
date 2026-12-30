@@ -8,7 +8,7 @@ import connectDB from "@/lib/mongodb";
 import { getEventSettings, settingsId } from "@/lib/public-data";
 import { registrationDatabase } from "@/lib/registration-data";
 import {
-  announcementSchema, coreTeamMemberPatchSchema, coreTeamMemberSchema, participantSchema,
+  announcementSchema, coreTeamMemberPatchSchema, coreTeamMemberSchema, participantEditSchema,
   problemSchema, siteSettingsSchema,
 } from "@/lib/validation";
 import Announcement from "@/models/Announcement";
@@ -90,7 +90,7 @@ export async function PATCH(request: Request, context: Context) {
     const { resource: [name, id, ...extra] } = await context.params;
     if (!id || extra.length) return missingRoute();
     requireObjectId(id);
-    if (name === "registrations") return apiSuccess(await editRegistration(id, await readBody(request, participantSchema)));
+    if (name === "registrations") return apiSuccess(await editRegistration(id, await readBody(request, participantEditSchema)));
     if (name === "problems") {
       const data = await readBody(request, problemSchema);
       await connectDB();

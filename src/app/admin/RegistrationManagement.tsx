@@ -3,6 +3,7 @@
 import { ArrowDownToLine, Search, UsersRound } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { events, eventSlugs, type EventSlug } from "@/lib/events";
+import { registrationOptions } from "@/lib/registration-options";
 import {
   adminRequest, errorMessage, formatTimestamp, useAdminData, type Participant, type Registration, type Team,
 } from "./admin-data";
@@ -14,12 +15,14 @@ const participantFields = [
   { key: "email", label: "Email", type: "email" },
   { key: "phone", label: "Phone", type: "tel" },
   { key: "college", label: "College", type: "text" },
-  { key: "branch", label: "Branch", type: "text" },
+  { key: "course", label: "Course", options: registrationOptions.course },
+  { key: "branch", label: "Branch", options: registrationOptions.branch },
+  { key: "batch", label: "Batch", options: registrationOptions.batch },
   { key: "semesterOrYear", label: "Semester or year", type: "text" },
   { key: "rollNumber", label: "Roll or registration number", type: "text" },
 ] as const;
 
-const emptyFilters = { q: "", event: "", branch: "", semester: "", college: "" };
+const emptyFilters = { q: "", event: "", course: "", branch: "", semester: "", college: "" };
 
 function eventTitle(event: Registration["event"]) {
   return events[event === "dsa" ? "dsa-challenge" : event].title;
@@ -52,6 +55,9 @@ function RegistrationEdit({ record, onClose, onSave, onDelete }: {
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const input = new FormData(event.currentTarget);
+    for (const { key } of participantFields.filter((field) => "options" in field)) {
+      if (input.get(key) === (record.student?.[key] ?? "")) input.delete(key);
+    }
     setBusy(true);
     setError("");
     try {
@@ -71,14 +77,24 @@ function RegistrationEdit({ record, onClose, onSave, onDelete }: {
       <Basics record={record} />
       {editing && record.student ? (
         <form className={styles.stack} onSubmit={save}>
-          <p className={styles.muted}>Changes apply to this participant across competitions.</p>
+          <p className={styles.muted}>Course, branch, and batch apply to this registration. Other participant details are shared across competitions.</p>
           <div className={styles.formGrid}>
-            {participantFields.map(({ key, label, type }) => (
-              <label className={styles.field} key={key}>
-                <span>{label}</span>
-                <input type={type} name={key} required defaultValue={record.student?.[key] ?? ""} />
-              </label>
-            ))}
+            {participantFields.map((field) => {
+              const { key, label } = field;
+              const value = record.student?.[key] ?? "";
+              return (
+                <label className={styles.field} key={key}>
+                  <span>{label}</span>
+                  {"options" in field ? (
+                    <select name={key} defaultValue={value}>
+                      <option value="" disabled>Not recorded</option>
+                      {value && !field.options.some((option) => option === value) && <option value={value}>{value} (existing)</option>}
+                      {field.options.map((option) => <option value={option} key={option}>{option}</option>)}
+                    </select>
+                  ) : <input type={field.type} name={key} required defaultValue={value} />}
+                </label>
+              );
+            })}
           </div>
           {error && <p className={styles.errorText} role="alert">{error}</p>}
           <div className={styles.actions}>
@@ -91,7 +107,7 @@ function RegistrationEdit({ record, onClose, onSave, onDelete }: {
           {record.student ? (
             <dl className={styles.detailsGrid}>
               {participantFields.map(({ key, label }) => (
-                <div key={key}><dt>{label}</dt><dd>{record.student?.[key] || "Unavailable"}</dd></div>
+                <div key={key}><dt>{label}</dt><dd>{record.student?.[key] || "Not recorded"}</dd></div>
               ))}
             </dl>
           ) : <p className={styles.muted}>Participant details are unavailable.</p>}
@@ -154,6 +170,13 @@ export function Registrations({ initialSearch, fixedEvent, initialEvent, notify 
           </label>
         )}
         <label className={styles.field}>
+          <span>Course</span>
+          <select value={filters.course} onChange={(event) => setFilters({ ...filters, course: event.target.value })}>
+            <option value="">All courses</option>
+            {registrationOptions.course.map((course) => <option key={course} value={course}>{course}</option>)}
+          </select>
+        </label>
+        <label className={styles.field}>
           <span>Branch</span>
           <input value={filters.branch} onChange={(event) => setFilters({ ...filters, branch: event.target.value })} />
         </label>
@@ -183,7 +206,7 @@ export function Registrations({ initialSearch, fixedEvent, initialEvent, notify 
         {!data.data ? <DataState {...data} /> : data.data.length ? (
           <div className={styles.tableScroll} role="region" aria-label="Participants table" tabIndex={0}>
             <table className={styles.table}>
-              <thead><tr><th scope="col">Participant</th><th scope="col">Competition</th><th scope="col">College</th><th scope="col">Registered (IST)</th><th scope="col">Details</th></tr></thead>
+              <thead><tr><th scope="col">Participant</th><th scope="col">Competition</th><th scope="col">College</th><th scope="col">Course</th><th scope="col">Registered (IST)</th><th scope="col">Details</th></tr></thead>
               <tbody>
                 {data.data.map((record) => (
                   <tr key={record._id}>
@@ -193,6 +216,7 @@ export function Registrations({ initialSearch, fixedEvent, initialEvent, notify 
                     </td>
                     <td>{eventTitle(record.event)}<small>{record.registrationId}</small></td>
                     <td>{record.student?.college || "Unavailable"}<small>{record.student?.branch} {record.student?.semesterOrYear}</small></td>
+                    <td>{record.student?.course || "Not recorded"}</td>
                     <td>{formatTimestamp(record.createdAt)}</td>
                     <td>
                       <button className={styles.secondary} type="button" aria-label={`View registration ${record.registrationId}`} onClick={() => setSelected(record)}>View</button>

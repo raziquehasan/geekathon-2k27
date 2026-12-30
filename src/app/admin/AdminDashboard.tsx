@@ -22,7 +22,7 @@ const navigation = [
   { id: "registrations", title: "All Registrations", icon: ClipboardList },
   { id: "teams", title: "Agentic AI Teams", icon: UsersRound },
   { id: "dsa", title: "DSA Participants", icon: Braces },
-  { id: "english", title: "English Speaking Participants", icon: MicVocal },
+  { id: "english", title: "Public Speaking Participants", icon: MicVocal },
   { id: "problems", title: "Problem Statements", icon: FileText },
   { id: "announcements", title: "Announcements", icon: Bell },
   { id: "core-team", title: "Core Team", icon: Users },
@@ -37,7 +37,7 @@ const metrics = [
   { key: "totalTeams", label: "Agentic AI teams", icon: UsersRound },
   { key: "agenticParticipants", label: "Agentic AI participants", icon: Activity },
   { key: "dsaRegistrations", label: "DSA registrations", icon: Braces },
-  { key: "englishRegistrations", label: "English Speaking registrations", icon: MicVocal },
+  { key: "englishRegistrations", label: "Public Speaking registrations", icon: MicVocal },
 ] as const;
 
 function Overview({ onInspect, onAll }: { onInspect: (id: string) => void; onAll: () => void }) {
@@ -64,12 +64,13 @@ function Overview({ onInspect, onAll }: { onInspect: (id: string) => void; onAll
         {data.recent.length ? (
           <div className={styles.tableScroll} role="region" aria-label="Recent registration table" tabIndex={0}>
             <table className={styles.table}>
-              <thead><tr><th scope="col">Participant</th><th scope="col">Competition</th><th scope="col">Registered (IST)</th><th scope="col">Registration ID</th></tr></thead>
+              <thead><tr><th scope="col">Participant</th><th scope="col">Competition</th><th scope="col">Course</th><th scope="col">Registered (IST)</th><th scope="col">Registration ID</th></tr></thead>
               <tbody>
                 {data.recent.map((registration) => (
                   <tr key={registration._id}>
                     <td><strong>{registration.student?.fullName || "Participant unavailable"}</strong></td>
                     <td>{events[registration.event === "dsa" ? "dsa-challenge" : registration.event].title}</td>
+                    <td>{registration.student?.course || "Not recorded"}</td>
                     <td>{formatTimestamp(registration.createdAt)}</td>
                     <td><button type="button" className={styles.codeAction} onClick={() => onInspect(registration.registrationId)}>{registration.registrationId}</button></td>
                   </tr>

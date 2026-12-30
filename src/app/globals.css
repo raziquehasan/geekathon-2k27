@@ -366,7 +366,7 @@ circle.diagram-signal { fill: var(--event-signal); }
 .form-field { display: grid; align-content: start; gap: .4rem; min-width: 0; }
 .form-wide { grid-column: 1 / -1; }
 .form-field label, .confirm-team label { font-size: .86rem; font-weight: 650; line-height: 1.35; }
-.form-field input, .copy-row input {
+.form-field input, .form-field select, .copy-row input {
   width: 100%;
   min-width: 0;
   min-height: 2.85rem;
@@ -378,7 +378,11 @@ circle.diagram-signal { fill: var(--event-signal); }
   font-size: 1rem;
 }
 .form-field input::placeholder { color: #9aabbd; font-size: .88rem; }
-.form-field input[aria-invalid="true"] { border-color: #ff9caa; }
+.form-field select { color-scheme: dark; text-overflow: ellipsis; }
+.form-field select:invalid { color: #9aabbd; }
+.form-field select option { color: var(--foreground); }
+.form-field [aria-invalid="true"] { border-color: #ff9caa; }
+.field-hint { color: #9aabbd; font-size: .84rem; }
 .field-error { color: #ffb1bb; font-size: .84rem; }
 .form-error { margin-top: .85rem; border: 1px solid #673744; border-radius: .28rem; background: #2d1923; color: #ffc9d0; padding: .65rem .75rem; font-size: .93rem; line-height: 1.5; }
 .registration-form > button { margin-top: 1.05rem; }

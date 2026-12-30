@@ -6,18 +6,21 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { ArrowRight, CircleCheck, Copy, LoaderCircle } from "lucide-react";
 import type { EventSlug } from "@/lib/events";
+import { registrationOptions } from "@/lib/registration-options";
 import { participantSchema, type ParticipantInput } from "@/lib/validation";
 
 type Mode = "individual" | "create-team" | "join-team";
 type FormValues = ParticipantInput & { teamName?: string; teamCode?: string };
 type Confirmation = { registrationId: string; teamCode?: string };
 
-const fields: { name: keyof ParticipantInput; label: string; type?: HTMLInputTypeAttribute; autoComplete?: string; placeholder?: string }[] = [
+const fields: { name: keyof ParticipantInput; label: string; type?: HTMLInputTypeAttribute; autoComplete?: string; placeholder?: string; options?: readonly string[] }[] = [
   { name: "fullName", label: "Full name", autoComplete: "name" },
   { name: "email", label: "Email address", type: "email", autoComplete: "email" },
   { name: "phone", label: "Phone number", type: "tel", autoComplete: "tel" },
   { name: "college", label: "College name", autoComplete: "organization" },
-  { name: "branch", label: "Branch", placeholder: "Computer Science and Engineering" },
+  { name: "course", label: "Course", options: registrationOptions.course },
+  { name: "branch", label: "Branch", options: registrationOptions.branch },
+  { name: "batch", label: "Batch", options: registrationOptions.batch },
   { name: "semesterOrYear", label: "Semester or year", placeholder: "Semester 4 or Year 2" },
   { name: "rollNumber", label: "Roll number or registration number" },
 ];
@@ -143,15 +146,31 @@ export default function RegistrationForm({ event }: { event: EventSlug }) {
               {errors.teamCode && <p className="field-error" id="teamCode-error">{errors.teamCode.message}</p>}
             </div>
           )}
-          {fields.map(({ name, label, type, autoComplete, placeholder }) => (
-            <div key={name} className="form-field">
-              <label htmlFor={name}>{label}</label>
-              <input id={name} type={type ?? "text"} autoComplete={autoComplete} placeholder={placeholder}
-                required aria-invalid={Boolean(errors[name])} aria-describedby={errors[name] ? `${name}-error` : undefined}
-                {...register(name, { required: `Enter your ${label.toLowerCase()}.` })} />
-              {errors[name] && <p className="field-error" id={`${name}-error`}>{errors[name].message}</p>}
-            </div>
-          ))}
+          {fields.map(({ name, label, type, autoComplete, placeholder, options }) => {
+            const prompt = `Select your ${label.toLowerCase()}`;
+            const describedBy = [name === "batch" && "batch-hint", errors[name] && `${name}-error`].filter(Boolean).join(" ");
+            const attributes = {
+              id: name,
+              required: true,
+              "aria-invalid": Boolean(errors[name]),
+              "aria-describedby": describedBy || undefined,
+              ...register(name, { required: options ? `${prompt}.` : `Enter your ${label.toLowerCase()}.` }),
+            };
+
+            return (
+              <div key={name} className="form-field">
+                <label htmlFor={name}>{label}</label>
+                {options ? (
+                  <select {...attributes} defaultValue="">
+                    <option value="" disabled>{prompt}</option>
+                    {options.map((option) => <option key={option} value={option}>{option}</option>)}
+                  </select>
+                ) : <input {...attributes} type={type ?? "text"} autoComplete={autoComplete} placeholder={placeholder} />}
+                {name === "batch" && <p className="field-hint" id="batch-hint">Your admission year.</p>}
+                {errors[name] && <p className="field-error" id={`${name}-error`}>{errors[name].message}</p>}
+              </div>
+            );
+          })}
         </fieldset>
         <p className="muted-text">All fields are required.</p>
         {errors.root?.message && <p className="form-error" role="alert">{errors.root.message}</p>}

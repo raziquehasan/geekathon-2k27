@@ -1,22 +1,33 @@
 import { z } from "zod";
 import { isGitHubUrl, isLinkedInUrl, isPhotoUrl } from "./core-team";
 import { eventSlugs } from "./events";
+import { registrationOptions } from "./registration-options";
 
 const required = (max: number) => z.string().trim().min(1, "This field is required.").max(max);
 
-export const participantSchema = z.object({
+const participantDetailsSchema = z.object({
   fullName: required(120),
   email: z.string().trim().toLowerCase().max(254).pipe(z.email("Enter a valid email address.")),
   phone: z.string().trim().max(40)
     .transform((value) => value.replace(/[\s()-]/g, "").replace(/^\+91(?=\d{10}$)/, ""))
     .pipe(z.string().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number.")),
   college: required(160),
-  branch: required(100),
   semesterOrYear: required(40),
   rollNumber: required(80).transform((value) => value.toUpperCase()),
 });
 
+const academicDetailsSchema = z.object({
+  course: z.enum(registrationOptions.course, "Select a course from the list."),
+  branch: z.enum(registrationOptions.branch, "Select a branch from the list."),
+  batch: z.enum(registrationOptions.batch, "Select your admission year from the list."),
+});
+
+export const participantSchema = participantDetailsSchema.extend(academicDetailsSchema.shape);
+export const participantEditSchema = participantDetailsSchema.extend(academicDetailsSchema.partial().shape);
+
+export type AcademicDetails = z.output<typeof academicDetailsSchema>;
 export type ParticipantInput = z.input<typeof participantSchema>;
+export type ParticipantEdit = z.output<typeof participantEditSchema>;
 
 export const individualSchema = participantSchema.extend({
   event: z.enum(["dsa-challenge", "english-speaking"]),

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, CalendarDays, LockKeyhole, MapPin, Users } from "lucide-react";
-import { events, type EventSlug } from "@/lib/events";
+import { events, updateCompetitionTitle, type EventSlug } from "@/lib/events";
 import { eventTheme, RegistrationStatus } from "@/app/components/EventPresentation";
 import { readPublicSettings, SettingsUnavailable } from "@/app/components/PublicContent";
 import RegistrationForm from "@/app/components/RegistrationForm";
@@ -52,7 +52,7 @@ export default async function EventDetails({ slug }: { slug: EventSlug }) {
           {ai && <p className="section-copy">Each participant can join one Agentic AI team.</p>}
           {slug === "english-speaking" && <p className="section-copy">Speaking topics will be announced by the organizers.</p>}
           <dl className="guide-list">
-            {guide.map(({ title, body }) => <div key={title}><dt>{title}</dt><dd className="detail-lines">{body}</dd></div>)}
+            {guide.map(({ title, body }) => <div key={title}><dt>{title}</dt><dd className="detail-lines">{updateCompetitionTitle(body)}</dd></div>)}
             {ai && (
               <div><dt>Problem statements</dt><dd><Link className="text-link" href="/problem-statements">Check for published problem statements <ArrowRight size={16} /></Link></dd></div>
             )}

@@ -28,7 +28,7 @@ const benefits = [
 ];
 
 const steps = [
-  { icon: Compass, title: "Choose your competition", text: "Explore Agentic AI, DSA, and English Speaking to find the right challenge." },
+  { icon: Compass, title: "Choose your competition", text: "Explore Agentic AI, DSA, and Public Speaking to find the right challenge." },
   { icon: FilePenLine, title: "Complete your registration", text: "Register for an open competition and save your registration ID. A student account is unnecessary." },
   { icon: Network, title: "Create or join an AI team", text: "Team leaders get a unique code. Members register individually with that code. Teams can have one to six members, including the leader." },
   { icon: Swords, title: "Prepare and compete", text: "Follow the official announcements and schedule. Agentic AI participants should prepare a working MVP." },
@@ -40,7 +40,7 @@ const faq = [
   { question: "How do I create an AI team?", answer: <>Choose Create a Team on the <Link href="/events/agentic-ai#registration">Agentic AI registration form</Link>. Your confirmation shows the unique code to share with teammates.</> },
   { question: "How do I join an existing team?", answer: <>Choose Join a Team under <Link href="/events/agentic-ai#registration">Agentic AI registration</Link> and submit your own details with the code from your team leader.</> },
   { question: "What is the maximum AI team size?", answer: "An Agentic AI team can have up to six members, including the team leader." },
-  { question: "Can I participate individually?", answer: "Yes. DSA and English Speaking are individual competitions. For a solo Agentic AI entry, create a team with yourself as the only member." },
+  { question: "Can I participate individually?", answer: "Yes. DSA and Public Speaking are individual competitions. For a solo Agentic AI entry, create a team with yourself as the only member." },
   { question: "Can I participate in multiple competitions?", answer: "Yes. You can register once for each competition." },
   { question: "When will problem statements be released?", answer: <>Check <Link href="/problem-statements">Problem Statements</Link> for releases from Geeky MACET.</> },
   { question: "When will the official schedule be announced?", answer: <>Geeky MACET will post schedule updates on the <Link href="/schedule">schedule page</Link>.</> },
