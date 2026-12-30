@@ -1,10 +1,11 @@
 import { ApiError, apiSuccess, respond } from "@/lib/http";
-import { getEventSettings, getPublishedAnnouncements, getPublishedProblemStatements } from "@/lib/public-data";
+import { getEventSettings, getPublishedAnnouncements, getPublishedProblemStatements, getVisibleCoreTeamMembers } from "@/lib/public-data";
 
 const resources = {
   settings: getEventSettings,
   announcements: getPublishedAnnouncements,
   "problem-statements": getPublishedProblemStatements,
+  "core-team": getVisibleCoreTeamMembers,
 };
 
 export async function GET(_request: Request, context: { params: Promise<{ resource: string }> }) {

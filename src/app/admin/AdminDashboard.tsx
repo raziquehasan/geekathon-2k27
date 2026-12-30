@@ -14,6 +14,7 @@ import {
 import { DataState } from "./AdminUi";
 import { Registrations, Teams } from "./RegistrationManagement";
 import { ContentManagement, SettingsManagement } from "./EventManagement";
+import { CoreTeamManagement } from "./CoreTeamManagement";
 import styles from "./admin.module.css";
 
 const navigation = [
@@ -24,6 +25,7 @@ const navigation = [
   { id: "english", title: "English Speaking Participants", icon: MicVocal },
   { id: "problems", title: "Problem Statements", icon: FileText },
   { id: "announcements", title: "Announcements", icon: Bell },
+  { id: "core-team", title: "Core Team", icon: Users },
   { id: "settings", title: "Event Settings", icon: Settings },
 ] as const;
 
@@ -162,6 +164,7 @@ export default function AdminDashboard() {
         {view.section === "teams" && <Teams onInspect={(email) => navigate("registrations", email, true)} />}
         {view.section === "problems" && <ContentManagement key="problems" resource="problems" notify={setNotice} />}
         {view.section === "announcements" && <ContentManagement key="announcements" resource="announcements" notify={setNotice} />}
+        {view.section === "core-team" && <CoreTeamManagement notify={setNotice} />}
         {view.section === "settings" && <SettingsManagement notify={setNotice} />}
       </main>
     </div>

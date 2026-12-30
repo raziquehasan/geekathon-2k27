@@ -3,11 +3,16 @@ import {
   adminStats, deleteRegistration, editRegistration, listRegistrations, listTeams, registrationsCsv,
 } from "@/lib/admin-data";
 import { ApiError, apiSuccess, readBody, requireObjectId, respond } from "@/lib/http";
+import { serializeCoreTeamMember } from "@/lib/core-team";
 import connectDB from "@/lib/mongodb";
 import { getEventSettings, settingsId } from "@/lib/public-data";
 import { registrationDatabase } from "@/lib/registration-data";
-import { announcementSchema, participantSchema, problemSchema, siteSettingsSchema } from "@/lib/validation";
+import {
+  announcementSchema, coreTeamMemberPatchSchema, coreTeamMemberSchema, participantSchema,
+  problemSchema, siteSettingsSchema,
+} from "@/lib/validation";
 import Announcement from "@/models/Announcement";
+import CoreTeamMember from "@/models/CoreTeamMember";
 import EventSettings from "@/models/EventSettings";
 import ProblemStatement from "@/models/ProblemStatement";
 import Team from "@/models/Team";
@@ -44,6 +49,10 @@ export async function GET(request: Request, context: Context) {
       case "announcements":
         await connectDB();
         return apiSuccess(await Announcement.find().sort({ createdAt: -1 }).lean());
+      case "core-team":
+        await connectDB();
+        return apiSuccess((await CoreTeamMember.find().sort({ displayOrder: 1, createdAt: 1 }).lean())
+          .map((member) => serializeCoreTeamMember(member)));
       default: return missingRoute();
     }
   });
@@ -63,6 +72,13 @@ export async function POST(request: Request, context: Context) {
       const announcement = await readBody(request, announcementSchema);
       await connectDB();
       return apiSuccess(await Announcement.create(announcement), 201);
+    }
+    if (name === "core-team") {
+      const member = await readBody(request, coreTeamMemberSchema);
+      await connectDB();
+      if (member.displayOrder === undefined) member.displayOrder = await CoreTeamMember.countDocuments();
+      const created = await CoreTeamMember.create(member);
+      return apiSuccess(serializeCoreTeamMember(created.toObject()), 201);
     }
     return missingRoute();
   });
@@ -88,6 +104,15 @@ export async function PATCH(request: Request, context: Context) {
       const updated = await Announcement.findByIdAndUpdate(id, { $set: data }, { new: true }).lean();
       if (!updated) throw new ApiError(404, "Announcement not found.");
       return apiSuccess(updated);
+    }
+    if (name === "core-team") {
+      const data = await readBody(request, coreTeamMemberPatchSchema);
+      const update = Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined));
+      if (!Object.keys(update).length) throw new ApiError(400, "No changes provided.");
+      await connectDB();
+      const updated = await CoreTeamMember.findByIdAndUpdate(id, { $set: update }, { new: true, runValidators: true }).lean();
+      if (!updated) throw new ApiError(404, "Core team member not found.");
+      return apiSuccess(serializeCoreTeamMember(updated));
     }
     return missingRoute();
   });
@@ -116,6 +141,12 @@ export async function DELETE(request: Request, context: Context) {
       await connectDB();
       const result = await Announcement.deleteOne({ _id: id });
       if (!result.deletedCount) throw new ApiError(404, "Announcement not found.");
+      return apiSuccess(null);
+    }
+    if (name === "core-team") {
+      await connectDB();
+      const result = await CoreTeamMember.deleteOne({ _id: id });
+      if (!result.deletedCount) throw new ApiError(404, "Core team member not found.");
       return apiSuccess(null);
     }
     return missingRoute();

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isGitHubUrl, isLinkedInUrl, isPhotoUrl } from "./core-team";
 import { eventSlugs } from "./events";
 
 const required = (max: number) => z.string().trim().min(1, "This field is required.").max(max);
@@ -63,3 +64,22 @@ export const announcementSchema = z.object({
   body: required(8000),
   published: z.boolean(),
 });
+
+const optionalUrl = (validator: (value: string) => boolean, message: string) =>
+  z.string().trim().max(2048).nullable()
+    .transform((value) => value?.trim() || null)
+    .refine((value) => value === null || validator(value), { message })
+    .optional();
+
+export const coreTeamMemberSchema = z.object({
+  fullName: required(120),
+  batch: required(40),
+  role: required(120),
+  photoUrl: optionalUrl(isPhotoUrl, "Enter a valid profile photo URL."),
+  linkedinUrl: optionalUrl(isLinkedInUrl, "Enter a valid LinkedIn profile URL."),
+  githubUrl: optionalUrl(isGitHubUrl, "Enter a valid GitHub profile URL."),
+  displayOrder: z.number().int().min(0).max(9999).optional(),
+  isVisible: z.boolean().optional(),
+});
+
+export const coreTeamMemberPatchSchema = coreTeamMemberSchema.partial();

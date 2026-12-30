@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "seed:core-team": "node scripts/seed-core-team.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.1.1",
