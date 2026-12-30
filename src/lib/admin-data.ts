@@ -1,0 +1,189 @@
+import type { Types } from "mongoose";
+import Student from "@/models/Student";
+import Team from "@/models/Team";
+import Registration from "@/models/Registration";
+import connectDB from "./mongodb";
+import { eventSlugs, events, institution, type EventSlug } from "./events";
+import { ApiError, hasMongoCode } from "./http";
+import { registrationDatabase, studentIdentity, toPublicEvent, toStoredEvent } from "./registration-data";
+import type { ParticipantInput } from "./validation";
+
+type StudentRecord = {
+  _id: Types.ObjectId;
+  fullName: string;
+  email: string;
+  phone: string;
+  college?: string;
+  branch: string;
+  semesterOrYear?: string;
+  semester?: number;
+  batch?: string;
+  rollNumber: string;
+};
+
+function studentData(student: StudentRecord | null) {
+  if (!student) return null;
+  return {
+    _id: String(student._id),
+    fullName: student.fullName,
+    email: student.email,
+    phone: student.phone,
+    college: student.college ?? institution,
+    branch: student.branch,
+    semesterOrYear: student.semesterOrYear ?? (student.semester ? `Semester ${student.semester}` : student.batch ?? ""),
+    rollNumber: student.rollNumber,
+  };
+}
+
+type TeamSummary = { _id: Types.ObjectId; teamName: string; teamCode: string };
+
+export async function listRegistrations(filters: URLSearchParams, limit?: number) {
+  await connectDB();
+  // Register referenced models before Mongoose resolves the populate calls.
+  const event = filters.get("event");
+  if (event && !(eventSlugs as readonly string[]).includes(event)) {
+    throw new ApiError(400, "Choose a valid competition.");
+  }
+  const query = Registration.find(event ? { event: toStoredEvent(event as EventSlug) } : {})
+    .sort({ createdAt: -1, _id: -1 })
+    .populate<{ student: StudentRecord | null; team: TeamSummary | null }>([
+      { path: "student", model: Student },
+      { path: "team", model: Team, select: "teamName teamCode" },
+    ]);
+  if (limit) query.limit(limit);
+  const rows = await query.lean();
+
+  const filter = (name: string) => filters.get(name)?.trim().slice(0, 200).toLowerCase() ?? "";
+  const search = filter("q");
+  const branch = filter("branch");
+  const college = filter("college");
+  const semester = filter("semester");
+
+  return rows.map((row) => ({
+    _id: String(row._id),
+    event: toPublicEvent(row.event),
+    registrationId: row.registrationId,
+    status: row.status,
+    createdAt: row.createdAt.toISOString(),
+    student: studentData(row.student),
+    team: row.team ? { ...row.team, _id: String(row.team._id) } : null,
+  })).filter(({ student, registrationId }) => {
+    const available = [registrationId, student?.fullName, student?.email, student?.phone];
+    return (!search || available.some((value) => value?.toLowerCase().includes(search))) &&
+      (!branch || student?.branch.toLowerCase().includes(branch)) &&
+      (!college || student?.college.toLowerCase().includes(college)) &&
+      (!semester || student?.semesterOrYear.toLowerCase().includes(semester));
+  });
+}
+
+export async function adminStats() {
+  await connectDB();
+  const [participants, totalRegistrations, totalTeams, agenticParticipants, dsaRegistrations, englishRegistrations, recent] =
+    await Promise.all([
+      Registration.distinct("student"),
+      Registration.countDocuments(),
+      Team.countDocuments(),
+      Registration.countDocuments({ event: "agentic-ai" }),
+      Registration.countDocuments({ event: "dsa" }),
+      Registration.countDocuments({ event: "english-speaking" }),
+      listRegistrations(new URLSearchParams(), 8),
+    ]);
+  return {
+    uniqueParticipants: participants.length,
+    totalRegistrations,
+    totalTeams,
+    agenticParticipants,
+    dsaRegistrations,
+    englishRegistrations,
+    recent,
+  };
+}
+
+export async function listTeams() {
+  await connectDB();
+  const teams = await Team.find().sort({ createdAt: -1 }).populate<{
+    leader: StudentRecord | null;
+    members: StudentRecord[];
+  }>([
+    { path: "leader", model: Student },
+    { path: "members", model: Student },
+  ]).lean();
+  return teams.map((team) => ({
+    _id: String(team._id),
+    teamName: team.teamName,
+    teamCode: team.teamCode,
+    leader: studentData(team.leader),
+    members: team.members.map(studentData).filter((student) => student !== null),
+    createdAt: team.createdAt.toISOString(),
+    status: team.status,
+  }));
+}
+
+export async function editRegistration(id: string, participant: ParticipantInput) {
+  const mongoose = await registrationDatabase();
+  const { collegeKey, alternatives } = studentIdentity(participant);
+  try {
+    return await mongoose.connection.transaction(async (session) => {
+      const registration = await Registration.findById(id).session(session);
+      if (!registration) throw new ApiError(404, "Registration not found.");
+      const conflict = await Student.exists({ _id: { $ne: registration.student }, $or: alternatives }).session(session);
+      if (conflict) throw new ApiError(409, "The email or college roll number belongs to another participant.");
+      const student = await Student.findByIdAndUpdate(registration.student, {
+        $set: { ...participant, collegeKey },
+      }, { new: true, runValidators: true, session }).lean();
+      if (!student) throw new ApiError(404, "Participant not found.");
+      return studentData(student);
+    });
+  } catch (error) {
+    if (hasMongoCode(error, 11000)) throw new ApiError(409, "The email or college roll number belongs to another participant.");
+    throw error;
+  }
+}
+
+export async function deleteRegistration(id: string) {
+  const mongoose = await registrationDatabase();
+  await mongoose.connection.transaction(async (session) => {
+    const registration = await Registration.findById(id).session(session);
+    if (!registration) throw new ApiError(404, "Registration not found.");
+    await Student.updateOne({ _id: registration.student }, { $inc: { __v: 1 } }, { session });
+
+    if (registration.team) {
+      const team = await Team.findById(registration.team).session(session);
+      if (team) {
+        const members = team.members.filter((member) => !member.equals(registration.student));
+        if (!members.length) {
+          await team.deleteOne({ session });
+        } else {
+          team.members = members;
+          if (team.leader.equals(registration.student)) team.leader = members[0];
+          await team.save({ session });
+        }
+      }
+    }
+
+    await registration.deleteOne({ session });
+    const hasRegistrations = await Registration.exists({ student: registration.student }).session(session);
+    const hasTeams = await Team.exists({
+      $or: [{ members: registration.student }, { leader: registration.student }],
+    }).session(session);
+    if (!hasRegistrations && !hasTeams) await Student.deleteOne({ _id: registration.student }, { session });
+  });
+}
+
+function csvCell(value: string | null | undefined) {
+  const text = value ?? "";
+  const safe = /^[\s\u0000-\u001f]*[=+\-@＝＋－＠]|^[\t\r\n]/u.test(text) ? `'${text}` : text;
+  return `"${safe.replaceAll('"', '""')}"`;
+}
+
+export async function registrationsCsv(filters: URLSearchParams) {
+  const registrations = await listRegistrations(filters);
+  const headings = ["Registration ID", "Competition", "Status", "Full name", "Email", "Phone", "College",
+    "Branch", "Semester or year", "Roll number", "Team", "Team code", "Registered at (UTC)"];
+  const rows = registrations.map(({ registrationId, event, status, student, team, createdAt }) => [
+    registrationId, events[event].title, status, student?.fullName, student?.email, student?.phone,
+    student?.college, student?.branch, student?.semesterOrYear, student?.rollNumber, team?.teamName,
+    team?.teamCode, createdAt,
+  ]);
+  return [headings, ...rows].map((values) => values.map(csvCell).join(",")).join("\r\n");
+}

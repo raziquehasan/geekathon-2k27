@@ -1,0 +1,135 @@
+import { requireAdmin } from "@/lib/auth";
+import {
+  adminStats, deleteRegistration, editRegistration, listRegistrations, listTeams, registrationsCsv,
+} from "@/lib/admin-data";
+import { ApiError, apiSuccess, readBody, requireObjectId, respond } from "@/lib/http";
+import connectDB from "@/lib/mongodb";
+import { getEventSettings, settingsId } from "@/lib/public-data";
+import { registrationDatabase } from "@/lib/registration-data";
+import { announcementSchema, participantSchema, problemSchema, siteSettingsSchema } from "@/lib/validation";
+import Announcement from "@/models/Announcement";
+import EventSettings from "@/models/EventSettings";
+import ProblemStatement from "@/models/ProblemStatement";
+import Team from "@/models/Team";
+
+type Context = { params: Promise<{ resource: string[] }> };
+
+function missingRoute(): never {
+  throw new ApiError(404, "This admin resource could not be found.");
+}
+
+export async function GET(request: Request, context: Context) {
+  return respond(async () => {
+    await requireAdmin(request);
+    const { resource: [name, second, ...extra] } = await context.params;
+    const filters = new URL(request.url).searchParams;
+    if (name === "registrations" && second === "export" && !extra.length) {
+      return new Response(await registrationsCsv(filters), {
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": 'attachment; filename="geekathon-registrations.csv"',
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+    if (second) return missingRoute();
+    switch (name) {
+      case "stats": return apiSuccess(await adminStats());
+      case "registrations": return apiSuccess(await listRegistrations(filters));
+      case "teams": return apiSuccess(await listTeams());
+      case "settings": return apiSuccess(await getEventSettings());
+      case "problems":
+        await connectDB();
+        return apiSuccess(await ProblemStatement.find().sort({ createdAt: -1 }).lean());
+      case "announcements":
+        await connectDB();
+        return apiSuccess(await Announcement.find().sort({ createdAt: -1 }).lean());
+      default: return missingRoute();
+    }
+  });
+}
+
+export async function POST(request: Request, context: Context) {
+  return respond(async () => {
+    await requireAdmin(request);
+    const { resource: [name, second] } = await context.params;
+    if (second) return missingRoute();
+    if (name === "problems") {
+      const problem = await readBody(request, problemSchema);
+      await connectDB();
+      return apiSuccess(await ProblemStatement.create(problem), 201);
+    }
+    if (name === "announcements") {
+      const announcement = await readBody(request, announcementSchema);
+      await connectDB();
+      return apiSuccess(await Announcement.create(announcement), 201);
+    }
+    return missingRoute();
+  });
+}
+
+export async function PATCH(request: Request, context: Context) {
+  return respond(async () => {
+    await requireAdmin(request);
+    const { resource: [name, id, ...extra] } = await context.params;
+    if (!id || extra.length) return missingRoute();
+    requireObjectId(id);
+    if (name === "registrations") return apiSuccess(await editRegistration(id, await readBody(request, participantSchema)));
+    if (name === "problems") {
+      const data = await readBody(request, problemSchema);
+      await connectDB();
+      const updated = await ProblemStatement.findByIdAndUpdate(id, { $set: data }, { new: true }).lean();
+      if (!updated) throw new ApiError(404, "Problem statement not found.");
+      return apiSuccess(updated);
+    }
+    if (name === "announcements") {
+      const data = await readBody(request, announcementSchema);
+      await connectDB();
+      const updated = await Announcement.findByIdAndUpdate(id, { $set: data }, { new: true }).lean();
+      if (!updated) throw new ApiError(404, "Announcement not found.");
+      return apiSuccess(updated);
+    }
+    return missingRoute();
+  });
+}
+
+export async function DELETE(request: Request, context: Context) {
+  return respond(async () => {
+    await requireAdmin(request);
+    const { resource: [name, id, ...extra] } = await context.params;
+    if (!id || extra.length) return missingRoute();
+    requireObjectId(id);
+    if (name === "registrations") {
+      await deleteRegistration(id);
+      return apiSuccess(null);
+    }
+    if (name === "problems") {
+      const mongoose = await registrationDatabase();
+      await mongoose.connection.transaction(async (session) => {
+        const result = await ProblemStatement.deleteOne({ _id: id }, { session });
+        if (!result.deletedCount) throw new ApiError(404, "Problem statement not found.");
+        await Team.updateMany({ problemStatement: id }, { $set: { problemStatement: null } }, { session });
+      });
+      return apiSuccess(null);
+    }
+    if (name === "announcements") {
+      await connectDB();
+      const result = await Announcement.deleteOne({ _id: id });
+      if (!result.deletedCount) throw new ApiError(404, "Announcement not found.");
+      return apiSuccess(null);
+    }
+    return missingRoute();
+  });
+}
+
+export async function PUT(request: Request, context: Context) {
+  return respond(async () => {
+    await requireAdmin(request);
+    const { resource: [name, second] } = await context.params;
+    if (name !== "settings" || second) return missingRoute();
+    const data = await readBody(request, siteSettingsSchema);
+    await connectDB();
+    await EventSettings.updateOne({ _id: settingsId }, { $set: data }, { upsert: true, runValidators: true });
+    return apiSuccess(await getEventSettings());
+  });
+}
