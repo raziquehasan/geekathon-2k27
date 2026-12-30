@@ -9,6 +9,7 @@ import { ArrowRight, ArrowUpRight, Menu, X } from "lucide-react";
 const links = [
   ["/", "Home"],
   ["/events", "Events"],
+  ["/#core-team", "Team"],
   ["/#prizes", "Prizes"],
   ["/problem-statements", "Problem Statements"],
   ["/schedule", "Schedule"],
@@ -27,7 +28,7 @@ export default function Navbar() {
 
   useEffect(() => {
     let frame = 0;
-    const observed = home ? ["contact", "faq", "prizes", "events"] : ["contact"];
+    const observed = home ? ["contact", "core-team", "faq", "prizes", "events"] : ["contact"];
     const sections = observed.flatMap((id) => {
       const element = document.getElementById(id);
       return element ? [[id, element] as const] : [];

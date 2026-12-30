@@ -995,6 +995,221 @@
 .organizerAvatar { background: #142b38; color: #69e3ea; }
 .organizerProfile p { color: #a9bdcb; font-size: .83rem; }
 
+.teamSection {
+  position: relative;
+  overflow: clip;
+  scroll-margin-top: calc(var(--nav-height, 72px) + .75rem);
+  border-block: 1px solid #1b3944;
+  background:
+    radial-gradient(ellipse at 12% 4%, #0c33414f, transparent 58%),
+    radial-gradient(ellipse at 88% 96%, #0b2f3d59, transparent 62%),
+    #080d14;
+}
+
+.teamSection::before {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(#4bc5e514 1px, transparent 1px),
+    linear-gradient(90deg, #4bc5e514 1px, transparent 1px);
+  background-size: 34px 34px;
+  mask-image: radial-gradient(ellipse at 50% 0%, #000 8%, transparent 76%);
+  opacity: .82;
+  pointer-events: none;
+  content: "";
+}
+
+.teamSection > * { position: relative; z-index: 1; }
+
+.teamLayout { display: grid; gap: 1.15rem; }
+.teamLayout .centerHeading { margin-bottom: 0; }
+
+.teamGrid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(.75rem, 1.5vw, 1.05rem);
+  margin: 0;
+  padding: .15rem 0 0;
+  list-style: none;
+}
+
+.teamCard {
+  --team-accent: #67e8f9;
+  --team-deep: #0c2b38;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1 1 12.75rem;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  min-height: 19.5rem;
+  max-width: 13.85rem;
+  padding: clamp(1.05rem, 2.3vw, 1.45rem) 1rem 1.15rem;
+  border: 1px solid #25485a;
+  border-radius: .55rem;
+  background: linear-gradient(155deg, #0e1c27, #080e15 72%);
+  overflow: hidden;
+  transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease;
+}
+
+.teamCard[data-tone="emerald"] { --team-accent: #6cf5c4; --team-deep: #123b2d; }
+.teamCard[data-tone="violet"] { --team-accent: #cbb0ff; --team-deep: #2b2140; }
+.teamCard[data-tone="gold"] { --team-accent: #f2cf7d; --team-deep: #3b2f1d; }
+
+.teamCard::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-image:
+    linear-gradient(#4bc5e512 1px, transparent 1px),
+    linear-gradient(90deg, #4bc5e512 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(circle at 50% 18%, #000, transparent 72%);
+  content: "";
+}
+
+.teamCard::after {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: 15%;
+  left: 15%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--team-accent), transparent);
+  opacity: .78;
+  content: "";
+}
+
+.teamCard:hover,
+.teamCard:focus-within {
+  transform: translateY(-5px);
+  border-color: color-mix(in srgb, var(--team-accent) 52%, #1d3b4a);
+  box-shadow:
+    0 16px 36px #0009,
+    0 0 0 1px color-mix(in srgb, var(--team-accent) 20%, transparent),
+    0 0 26px color-mix(in srgb, var(--team-accent) 16%, transparent);
+}
+
+.teamAvatar {
+  position: relative;
+  display: grid;
+  width: clamp(4.6rem, 11vw, 5.5rem);
+  aspect-ratio: 1;
+  place-items: center;
+  margin-bottom: 1rem;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--team-accent) 42%, #18303d);
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 24%, var(--team-deep), #07111a 76%);
+  color: var(--team-accent);
+  box-shadow:
+    0 0 0 5px color-mix(in srgb, var(--team-accent) 10%, transparent),
+    0 0 24px color-mix(in srgb, var(--team-accent) 18%, transparent),
+    inset 0 0 18px color-mix(in srgb, var(--team-accent) 10%, transparent);
+}
+
+.teamAvatar img { width: 100%; height: 100%; object-fit: cover; }
+
+.teamAvatar span {
+  font: 750 clamp(1.2rem, 3.2vw, 1.6rem)/1 var(--display, var(--font-geist-sans)), sans-serif;
+  letter-spacing: .04em;
+  text-shadow: 0 0 14px color-mix(in srgb, var(--team-accent) 45%, transparent);
+}
+
+.teamDetails {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  justify-items: center;
+  gap: .34rem;
+  text-align: center;
+}
+
+.teamDetails h3 {
+  max-width: 100%;
+  color: #f2f8fa;
+  font-family: var(--display, var(--font-geist-sans)), sans-serif;
+  font-size: clamp(1rem, 1.9vw, 1.18rem);
+  font-weight: 720;
+  letter-spacing: -.02em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.teamDetails p {
+  color: var(--team-accent);
+  font-size: .74rem;
+  font-weight: 750;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+}
+
+.teamDetails span {
+  color: #a9bdcb;
+  font-size: .86rem;
+  line-height: 1.4;
+}
+
+.teamSocial {
+  display: flex;
+  width: 100%;
+  min-height: 2.55rem;
+  justify-content: center;
+  gap: .55rem;
+  margin-top: auto;
+  padding-top: .85rem;
+}
+
+.teamSocial a {
+  display: grid;
+  width: 2.3rem;
+  height: 2.3rem;
+  place-items: center;
+  border: 1px solid #33586c;
+  border-radius: 50%;
+  background: #08131d;
+  color: #9fefff;
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease, color .2s ease;
+}
+
+.teamSocial a:hover {
+  transform: translateY(-2px);
+  border-color: var(--team-accent);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--team-accent) 24%, transparent);
+  color: #fff;
+}
+
+.teamSocial svg { width: 1.05rem; height: 1.05rem; fill: currentColor; }
+
+.teamMessage {
+  display: grid;
+  justify-items: center;
+  gap: .7rem;
+  padding: clamp(1.6rem, 4vw, 2.6rem);
+  border: 1px dashed #2c5264;
+  border-radius: .45rem;
+  background: linear-gradient(135deg, #0b1722, #080e15);
+  color: #a9bdcb;
+  text-align: center;
+}
+
+.teamMessage svg { color: var(--accent); }
+.teamMessage p { max-width: 52ch; margin: 0; line-height: 1.6; }
+
+@media (max-width: 540px) {
+  .teamCard { min-height: 18.4rem; padding-inline: .85rem; }
+  .teamAvatar { width: 4.35rem; margin-bottom: .85rem; }
+  .teamDetails h3 { font-size: 1.02rem; }
+  .teamSocial a { width: 2.1rem; height: 2.1rem; }
+}
+
+@media (max-width: 350px) {
+  .teamCard { padding-inline: .7rem; }
+  .teamSocial { gap: .4rem; }
+}
+
 .finalCta {
   position: relative;
   isolation: isolate;
@@ -1128,6 +1343,9 @@
   }
 
   .bento li:hover,
+  .teamCard:hover,
+  .teamCard:focus-within,
+  .teamSocial a:hover,
   .actions .primaryButton:hover,
   .actions .secondaryButton:hover,
   .actions a:active {

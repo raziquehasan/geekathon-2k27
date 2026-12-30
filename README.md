@@ -25,6 +25,16 @@ Store the generated password privately. Copy only the three environment variable
 
 Registration starts closed for every competition. Use **Event Settings** in the dashboard to open registrations and publish confirmed details. The schedule field accepts one item per line. Use **Problem Statements** and **Announcements** to publish content to the public site.
 
+## Core team
+
+The homepage Core Team section reads visible members from MongoDB. Seed the five initial members once with:
+
+```powershell
+npm run seed:core-team
+```
+
+The seed is idempotent and will not overwrite later admin edits. Manage members from **Core Team** in the admin dashboard.
+
 The admin login and registration rate limits use memory in the running app process.
 
 ## Checks

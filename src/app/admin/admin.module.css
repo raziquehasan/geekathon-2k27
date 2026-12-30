@@ -667,6 +667,59 @@
   color: var(--admin-accent);
 }
 
+.badge[data-visible="true"] {
+  background: #132a23;
+  border-color: #2e5548;
+  color: var(--admin-accent);
+}
+
+.badge[data-visible="false"] {
+  background: #251a1d;
+  border-color: #5e3439;
+  color: var(--admin-danger);
+}
+
+.teamMemberMain {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.memberAvatar {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  place-items: center;
+  border: 1px solid #2e5548;
+  border-radius: 50%;
+  background: #142b38;
+  color: var(--admin-accent);
+  font-size: 0.82rem;
+  font-weight: 750;
+}
+
+.teamMemberMain strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.teamMemberMain small {
+  display: block;
+  margin-top: 3px;
+  color: var(--admin-muted);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.memberBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
 .settingsPanel {
   padding: 16px 18px;
 }

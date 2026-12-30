@@ -6,6 +6,7 @@ import {
   FilePenLine, Lightbulb, MapPin, Megaphone, Mic, Network, Plus, Swords, Target, Trophy, Users,
 } from "lucide-react";
 import { EventGrid, EventTimeline } from "@/app/components/EventPresentation";
+import { CoreTeamSection } from "@/app/components/CoreTeamSection";
 import { HomeReveal } from "@/app/components/HomeReveal";
 import { OrganizerProfile, type Organizer } from "@/app/components/OrganizerProfile";
 import { ParticleNetwork } from "@/app/components/ParticleNetwork";
@@ -342,6 +343,7 @@ export default function Home() {
       </div>
 
       <HomeFaq />
+      <CoreTeamSection />
       <HomeOrganizers />
 
       <div className={"shell-width " + styles.sectionSpace}>

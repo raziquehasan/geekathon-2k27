@@ -4,6 +4,8 @@ import connectDB from "@/lib/mongodb";
 import EventSettings from "@/models/EventSettings";
 import ProblemStatement from "@/models/ProblemStatement";
 import Announcement from "@/models/Announcement";
+import CoreTeamMember from "@/models/CoreTeamMember";
+import { serializeCoreTeamMember } from "./core-team";
 import { defaultSettings, type SiteSettings } from "./events";
 
 export const settingsId = "geekathon-2k27";
@@ -59,4 +61,13 @@ export async function getPublishedAnnouncements() {
     published: item.published,
     updatedAt: publicUpdateDate(item),
   }));
+}
+
+export async function getVisibleCoreTeamMembers() {
+  await connection();
+  await connectDB();
+  const members = await CoreTeamMember.find({ isVisible: true })
+    .sort({ displayOrder: 1, createdAt: 1 })
+    .lean();
+  return members.map((member) => serializeCoreTeamMember(member));
 }

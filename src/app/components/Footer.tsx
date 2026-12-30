@@ -8,6 +8,7 @@ const campus = "Maulana Azad College of Engineering and Technology, Gorhna, Neor
 const links = [
   ["/", "Home"],
   ["/events", "Events"],
+  ["/#core-team", "Team"],
   ["/register", "Registration"],
   ["/problem-statements", "Problem Statements"],
   ["/schedule", "Schedule"],
