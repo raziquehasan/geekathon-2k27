@@ -14,7 +14,7 @@ import { PublishedDate } from "@/app/components/PublishedDate";
 import { RegistrationCountdown } from "@/app/components/RegistrationCountdown";
 import { readPublicSettings, SettingsUnavailable } from "@/app/components/PublicContent";
 import { LoadingPanel } from "@/app/components/PublicStates";
-import { agenticTeamCapacity, defaultSettings, eventSlugs, institution, type SiteSettings } from "@/lib/events";
+import { agenticTeamCapacity, defaultSettings, eventSlugs, institution, registrationHref, type SiteSettings } from "@/lib/events";
 import { getPublishedAnnouncements } from "@/lib/public-data";
 import styles from "./home.module.css";
 
@@ -29,16 +29,16 @@ const benefits = [
 
 const steps = [
   { icon: Compass, title: "Choose your competition", text: "Explore Agentic AI, DSA, and Public Speaking to find the right challenge." },
-  { icon: FilePenLine, title: "Complete your registration", text: "Register for an open competition and save your registration ID. A student account is unnecessary." },
+  { icon: FilePenLine, title: "Complete your registration", text: "Select your competitions in one form and save the registration ID for each entry." },
   { icon: Network, title: "Create or join an AI team", text: "Team leaders get a unique code. Members register individually with that code. Teams can have one to six members, including the leader." },
   { icon: Swords, title: "Prepare and compete", text: "Follow the official announcements and schedule. Agentic AI participants should prepare a working MVP." },
 ];
 
 const faq = [
-  { question: "Do I need a student account?", answer: "No. Register directly from your chosen competition’s page." },
-  { question: "How do I register?", answer: <>Open <Link href="/register">registration</Link>, pick a competition accepting entries, and submit its form. Save the registration ID shown on the confirmation screen.</> },
-  { question: "How do I create an AI team?", answer: <>Choose Create a Team on the <Link href="/events/agentic-ai#registration">Agentic AI registration form</Link>. Your confirmation shows the unique code to share with teammates.</> },
-  { question: "How do I join an existing team?", answer: <>Choose Join a Team under <Link href="/events/agentic-ai#registration">Agentic AI registration</Link> and submit your own details with the code from your team leader.</> },
+  { question: "Do I need a student account?", answer: "No. Enter your details directly on the registration form." },
+  { question: "How do I register?", answer: <>Open <Link href="/register">registration</Link>, select the open competitions you want to enter, and submit your details once. Save the registration IDs shown on the confirmation screen.</> },
+  { question: "How do I create an AI team?", answer: <>Choose Create a Team in <Link href={registrationHref("agentic-ai")}>registration</Link>. Your confirmation shows the unique code to share with teammates.</> },
+  { question: "How do I join an existing team?", answer: <>Choose Join a Team in <Link href={registrationHref("agentic-ai")}>registration</Link> and submit your details with the code from your team leader.</> },
   { question: "What is the maximum AI team size?", answer: "An Agentic AI team can have up to six members, including the team leader." },
   { question: "Can I participate individually?", answer: "Yes. DSA and Public Speaking are individual competitions. For a solo Agentic AI entry, create a team with yourself as the only member." },
   { question: "Can I participate in multiple competitions?", answer: "Yes. You can register once for each competition." },

@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, CalendarDays, LockKeyhole, MapPin, Users } from "lucide-react";
-import { events, updateCompetitionTitle, type EventSlug } from "@/lib/events";
+import { events, registrationHref, updateCompetitionTitle, type EventSlug } from "@/lib/events";
 import { eventTheme, RegistrationStatus } from "@/app/components/EventPresentation";
 import { readPublicSettings, SettingsUnavailable } from "@/app/components/PublicContent";
-import RegistrationForm from "@/app/components/RegistrationForm";
+import LegacyRegistrationLink from "@/app/components/LegacyRegistrationLink";
 import CompetitionArt from "@/app/components/CompetitionArt";
 
 export function EventIntro({ slug }: { slug: EventSlug }) {
@@ -60,13 +60,14 @@ export default async function EventDetails({ slug }: { slug: EventSlug }) {
         </section>
 
         <section id="registration" className="registration-panel" aria-labelledby="registration-title">
+          <LegacyRegistrationLink href={registrationHref(slug)} />
           <RegistrationStatus open={isOpen} />
           <h2 id="registration-title">Register for this event</h2>
-          {isOpen ? <RegistrationForm event={slug} /> : (
+          {isOpen ? <Link className="button" href={registrationHref(slug)}>Register <ArrowRight size={16} aria-hidden="true" /></Link> : (
             <div className="closed-registration">
               <LockKeyhole size={24} aria-hidden="true" />
               <p>{available ? "Registration is currently closed. Check back for updates from Geeky MACET." : "Registration availability could not be checked. Please try again shortly."}</p>
-              <Link className="text-link" href="/register">View registration options <ArrowRight size={16} /></Link>
+              <Link className="text-link" href={registrationHref(slug)}>View registration options <ArrowRight size={16} /></Link>
             </div>
           )}
         </section>

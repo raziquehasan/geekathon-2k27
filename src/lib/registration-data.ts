@@ -4,10 +4,11 @@ import connectDB from "@/lib/mongodb";
 import Student from "@/models/Student";
 import Registration, { type StoredEvent } from "@/models/Registration";
 import Team from "@/models/Team";
-import { agenticTeamCapacity, institution, type EventSlug } from "./events";
+import { agenticTeamCapacity, events, institution, type EventSlug } from "./events";
 import { ApiError, hasMongoCode } from "./http";
 import { getEventSettings } from "./public-data";
-import type { ParticipantInput } from "./validation";
+import { normalizeCollege, rollNumberIdentity } from "./registration-options";
+import type { Participant, UnifiedRegistration } from "./validation";
 
 export const toStoredEvent = (event: EventSlug): StoredEvent => event === "dsa-challenge" ? "dsa" : event;
 export const toPublicEvent = (event: StoredEvent): EventSlug => event === "dsa" ? "dsa-challenge" : event;
@@ -18,14 +19,13 @@ export async function registrationDatabase() {
   const mongoose = await connectDB();
   indexSetup ??= (async () => {
     await Promise.all([Student.init(), Registration.init(), Team.init()]);
-    // Existing projects may already have the old globally unique roll-number index.
-    // Install the college-scoped index before removing that exact legacy index.
     await Promise.all([Student.createIndexes(), Registration.createIndexes(), Team.createIndexes()]);
+    // Install course-scoped uniqueness before retiring the previous student indexes.
     const indexes = await Student.collection.indexes();
-    const legacy = indexes.find((index) => index.name === "rollNumber_1" &&
-      index.unique && index.key.rollNumber === 1 && Object.keys(index.key).length === 1);
-    if (legacy?.name) {
-      await Student.collection.dropIndex(legacy.name).catch((error: unknown) => {
+    const legacyNames = ["rollNumber_1", "collegeKey_1_rollNumber_1"];
+    for (const { name, unique } of indexes) {
+      if (!name || !unique || !legacyNames.includes(name)) continue;
+      await Student.collection.dropIndex(name).catch((error: unknown) => {
         if (!hasMongoCode(error, 27)) throw error;
       });
     }
@@ -37,60 +37,79 @@ export async function registrationDatabase() {
   return mongoose;
 }
 
-function normalizeCollege(college: string) {
-  const key = college.normalize("NFKC").toLowerCase().replace(/&/g, " and ").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  const macet = institution.toLowerCase().replace(" & ", " and ");
-  return ["macet", "macet patna", macet, `${macet} patna`].includes(key) ? "macet" : key || college.toLowerCase();
-}
-
 export async function matchingStudents(
-  participant: Pick<ParticipantInput, "college" | "email" | "rollNumber">,
+  participant: Pick<Participant, "college" | "email" | "rollNumber"> & { course?: Participant["course"] },
   session: ClientSession,
   excluding?: Types.ObjectId,
 ) {
   const collegeKey = normalizeCollege(participant.college);
+  const rollNumberKey = rollNumberIdentity(participant.rollNumber);
+  // Older rows have no normalized key. Compare their stored numbers without rewriting them.
+  const separators = "[\\s./_-]*";
+  const escaped = Array.from(rollNumberKey, (character) => character.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const legacyNumber = new RegExp(`^${separators}${escaped.join(separators)}${separators}$`, "i");
   const candidates = await Student.find({
     ...(excluding && { _id: { $ne: excluding } }),
     $or: [
       { email: participant.email },
-      { rollNumber: participant.rollNumber, collegeKey: { $in: [collegeKey, null] } },
+      { collegeKey, rollNumberKey },
+      { rollNumber: legacyNumber, rollNumberKey: null },
     ],
   }).session(session);
+  const rollMatches = candidates.filter((student) => (student.rollNumberKey ?? rollNumberIdentity(student.rollNumber)) === rollNumberKey &&
+    (student.rollNumberKey ? student.collegeKey : normalizeCollege(student.college ?? student.collegeKey ?? institution)) === collegeKey &&
+    (!participant.course || !student.course || student.course === participant.course));
+  const legacy = rollMatches.filter((student) => !student.course);
+  const legacyRegistrations = participant.course && legacy.length
+    ? await Registration.find({ student: { $in: legacy.map(({ _id }) => _id) } }).select("student academics.course").session(session).lean()
+    : [];
+
   return {
     collegeKey,
+    rollNumberKey,
     emailMatch: candidates.find((student) => student.email === participant.email),
-    rollMatches: candidates.filter((student) => student.rollNumber === participant.rollNumber &&
-      (student.collegeKey ?? normalizeCollege(student.college ?? institution)) === collegeKey),
+    rollMatches: rollMatches.filter((student) => {
+      if (student.course || !participant.course) return true;
+      const entries = legacyRegistrations.filter((entry) => entry.student.equals(student._id));
+      // Without a course on every historical entry, the roll number may belong to either course.
+      return !entries.length || entries.some((entry) => !entry.academics?.course || entry.academics.course === participant.course);
+    }),
   };
 }
 
-type RegistrationRequest =
-  | { mode: "individual"; event: Exclude<EventSlug, "agentic-ai">; participant: ParticipantInput }
-  | { mode: "create-team"; participant: ParticipantInput; teamName: string }
-  | { mode: "join-team"; participant: ParticipantInput; teamCode: string };
+export type RegistrationConfirmation = {
+  fullName: string;
+  rollNumber: string;
+  registrations: { event: EventSlug; registrationId: string }[];
+  team?: { teamName: string; teamCode: string };
+};
 
 function randomCode(bytes: number) {
   return randomBytes(bytes).toString("hex").toUpperCase();
 }
 
-async function registerInTransaction(input: RegistrationRequest, session: ClientSession) {
-  const event = input.mode === "individual" ? input.event : "agentic-ai";
-  const storedEvent = toStoredEvent(event);
+async function registerInTransaction({ competitions, agentic, participant }: UnifiedRegistration, session: ClientSession): Promise<RegistrationConfirmation> {
   const settings = await getEventSettings(session);
-  if (!settings.events[event].registrationOpen) throw new ApiError(409, "Registration for this competition is currently closed.");
+  for (const event of competitions) {
+    if (!settings.events[event].registrationOpen) throw new ApiError(409, `Registration for ${events[event].title} is currently closed.`);
+  }
 
-  const { course, batch, semester, ...participant } = input.participant;
-  const { collegeKey, emailMatch, rollMatches } = await matchingStudents(participant, session);
+  const { course, branch, batch, semester } = participant;
+  const { collegeKey, rollNumberKey, emailMatch, rollMatches } = await matchingStudents(participant, session);
   let student = rollMatches[0];
   if (student) {
     const ids = rollMatches.map(({ _id }) => _id);
-    if (await Registration.exists({ student: { $in: ids }, event: storedEvent }).session(session)) {
-      throw new ApiError(409, "This roll number or registration number is already registered for this competition.");
+    const duplicates = await Registration.find({ student: { $in: ids }, event: { $in: competitions.map(toStoredEvent) } })
+      .select("event").session(session).lean();
+    const duplicateEvents = competitions.filter((event) => duplicates.some((entry) => entry.event === toStoredEvent(event)));
+    if (duplicateEvents.length) {
+      const titles = duplicateEvents.map((event) => events[event].title).join(", ");
+      throw new ApiError(409, `This roll number is already registered for ${titles}. Deselect the registered competitions and submit again.`);
     }
-    if (event === "agentic-ai" && await Team.exists({
+    if (competitions.includes("agentic-ai") && await Team.exists({
       $or: [{ members: { $in: ids } }, { leader: { $in: ids } }],
     }).session(session)) {
-      throw new ApiError(409, "This roll number or registration number already belongs to an Agentic AI team.");
+      throw new ApiError(409, "This roll number already belongs to an Agentic AI team. Deselect Agentic AI and submit again.");
     }
   }
   if (rollMatches.length > 1 || (emailMatch && !student?._id.equals(emailMatch._id))) {
@@ -101,41 +120,48 @@ async function registerInTransaction(input: RegistrationRequest, session: Client
     const locked = await Student.updateOne({ _id: student._id }, { $inc: { __v: 1 } }, { session });
     if (!locked.matchedCount) throw new ApiError(409, "This student record changed. Please submit your registration again.");
   } else {
-    [student] = await Student.create([{ ...participant, semester: Number(semester), collegeKey }], { session });
+    [student] = await Student.create([{ ...participant, semester: Number(semester), collegeKey, rollNumberKey }], { session });
   }
 
-  let team: Types.ObjectId | null = null;
-  let teamCode: string | undefined;
-  if (input.mode === "create-team") {
-    teamCode = randomCode(5);
-    const [created] = await Team.create([{
-      teamName: input.teamName,
-      teamCode,
+  let team: { _id: Types.ObjectId; teamName: string; teamCode: string } | null = null;
+  if (agentic?.mode === "create-team") {
+    [team] = await Team.create([{
+      teamName: agentic.teamName,
+      teamCode: randomCode(5),
       leader: student._id,
       members: [student._id],
     }], { session });
-    team = created._id;
   }
-  if (input.mode === "join-team") {
-    const joined = await Team.findOneAndUpdate({
-      teamCode: input.teamCode,
+  if (agentic?.mode === "join-team") {
+    team = await Team.findOneAndUpdate({
+      teamCode: agentic.teamCode,
       status: "active",
       [`members.${agenticTeamCapacity - 1}`]: { $exists: false },
-    }, { $push: { members: student._id } }, { session }).select("_id");
-    if (!joined) {
-      const exists = await Team.exists({ teamCode: input.teamCode, status: "active" }).session(session);
+    }, { $push: { members: student._id } }, { session }).select("teamName teamCode");
+    if (!team) {
+      const exists = await Team.exists({ teamCode: agentic.teamCode, status: "active" }).session(session);
       throw exists ? new ApiError(409, "This team already has six members.") : new ApiError(404, "No active team matches that code.");
     }
-    team = joined._id;
   }
-  const registrationId = `GK27-${randomCode(7)}`;
-  // Store submitted selections with this entry, including for students who registered before the dropdowns.
-  const academics = { course, branch: participant.branch, batch, semester };
-  await Registration.create([{ student: student._id, event: storedEvent, registrationId, team, academics }], { session });
-  return teamCode ? { registrationId, teamCode } : { registrationId };
+  const registrations = competitions.map((event) => ({ event, registrationId: `GK27-${randomCode(7)}` }));
+  const academics = { course, branch, batch, semester };
+  await Registration.insertMany(registrations.map(({ event, registrationId }) => ({
+    student: student._id,
+    event: toStoredEvent(event),
+    registrationId,
+    rollNumber: participant.rollNumber,
+    team: event === "agentic-ai" ? team?._id : null,
+    academics,
+  })), { session });
+  return {
+    fullName: participant.fullName,
+    rollNumber: participant.rollNumber,
+    registrations,
+    ...(team && { team: { teamName: team.teamName, teamCode: team.teamCode } }),
+  };
 }
 
-export async function registerParticipant(input: RegistrationRequest) {
+export async function registerParticipant(input: UnifiedRegistration) {
   const mongoose = await registrationDatabase();
   try {
     return await mongoose.connection.transaction((session) => registerInTransaction(input, session));

@@ -17,13 +17,13 @@ Geeky MACET’s college event portal for the Agentic AI Project Showcase, DSA Co
 ## Features
 
 - Responsive event website with three competitions.
-- Student registration without accounts, including AI team creation and joining via team codes. Course, branch, batch, and semester are required.
+- One registration form for all three competitions, with smart roll numbers and Agentic AI team creation or joining.
 - Authenticated admin dashboard for registrations, CSV exports, event settings, announcements, problem statements, and core team management.
 - MongoDB Atlas persistence and dynamic public content.
 
 ## Registration
 
-All three competitions require students to select their academic details. For Agentic AI, this applies to both team leaders and team members.
+Open `/register`, choose any combination of open competitions, and enter your personal and academic details once. Competition-specific Register links preselect the event while registration is open. The confirmation shows your roll number, one registration ID per competition, and your Agentic AI team details when applicable.
 
 | Field | Available options |
 | --- | --- |
@@ -34,15 +34,36 @@ All three competitions require students to select their academic details. For Ag
 
 Batch represents the admission year. The Semester dropdown updates when the student selects a course, and the API enforces the same course limits.
 
-Agentic AI teams support one to six members. Leaders create a team and members join using its unique team code. A student's roll number or registration number within their college allows one registration per competition and one Agentic AI team. The same student can enter different competitions. Duplicate checks use the number even if the student supplies a different email address or phone number. MongoDB unique indexes enforce these limits during concurrent requests.
+### Smart roll numbers
 
-The Public Speaking Competition retains its existing event URL and internal identifier for backward compatibility. Historical registration records retain their original academic details.
+MACET B.Tech and Diploma students use the same `[branch prefix][two student digits]/[two-digit admission year]` format for the following branches.
+
+| MACET branch | Prefix |
+| --- | --- |
+| Computer Science and Engineering (CSE Core) | `0` |
+| Artificial Intelligence (AI) | `5` |
+| Data Science (DS) | `6` |
+| Mechanical Engineering | `2` |
+| Civil Engineering | Enter the complete official roll number |
+| Electrical Engineering | Enter the complete official roll number |
+
+Enter only the two middle digits for branches with a prefix. For example, `04` for CSE Core and batch `2025` becomes `004/25`. The form fills the prefix and batch suffix, and the server generates the final string independently. Changing the branch clears the roll input. Changing the batch updates the suffix. Students at other colleges enter their complete official roll number.
+
+### Competition and team rules
+
+Agentic AI entrants must create or join a team. Leaders receive a unique shareable code. Members enter that code with their own details. Teams support one to six members including the leader, so a student can create a team for a solo entry. DSA and Public Speaking accept individual entries.
+
+`POST /api/registration` validates the selected competitions and writes one registration per competition in a single MongoDB transaction. Any failure rolls back the entire submission, including new student records, teams, and team memberships. A duplicate message names the competitions to deselect before retrying.
+
+For new entries, the identity combines normalized college, course, and roll number. B.Tech and Diploma can use the same roll number at one college. Generated and manual numbers share the same duplicate checks, ignoring case and common separators while keeping leading zeros. Changes to contact details cannot create a second entry in the same competition or membership in another Agentic AI team. MongoDB unique indexes and transaction retries protect concurrent requests.
+
+Existing records, roll numbers, and teams are retained. For historical entries, the server uses the recorded course where available and checks either course when the historical course is unknown. The previous submission endpoints use the same validation and registration service. Historic competition links open the unified form, and event URLs and internal identifiers are preserved.
 
 ## Admin capabilities
 
-- View and filter registrations by course, branch, and semester. Historical records retain their original branch and semester or year text.
-- Inspect participant and team details.
-- Export registration CSVs with Course, Batch, and Semester.
+- View unique participants, total event registrations, individual competition counts, and Agentic AI team counts.
+- View each competition's registrations separately and filter by course, branch, batch, and semester.
+- Inspect participant and team details, including complete roll numbers, and export the filtered results as CSV.
 - Manage event registration availability, schedules, announcements, problem statements, and Core Team visibility.
 
 ## Tech stack
@@ -111,7 +132,10 @@ Run the checks below before pushing your branch and opening a pull request. Revi
 ## Checks
 
 ```powershell
+npm ci
 npm run lint
 npx tsc --noEmit
 npm run build
 ```
+
+Run `node --test scripts/registration.test.mjs` after building to test the registration API against a local writable MongoDB replica set. It defaults to `127.0.0.1:27197`. Set `GEEKATHON_TEST_MONGO_HOST` to another loopback port if needed. The test suite launches its own local app with synthetic admin credentials and a temporary database.

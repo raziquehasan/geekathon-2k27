@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, CalendarDays, Code2, Cpu, MapPin, Mic, Network, UserRound, Users } from "lucide-react";
-import { defaultSettings, events, eventSlugs, updateCompetitionTitle, type EventSlug } from "@/lib/events";
+import { defaultSettings, events, eventSlugs, registrationHref, updateCompetitionTitle, type EventSlug } from "@/lib/events";
 import CompetitionArt from "./CompetitionArt";
 
 export const eventTheme = {
@@ -69,7 +69,7 @@ export function EventGrid({ settings }: { settings: typeof defaultSettings }) {
               <div className="event-actions">
                 <Link href={eventHref(slug)} className="text-link">View details <ArrowRight size={15} /></Link>
                 {current.registrationOpen ? (
-                  <Link href={`${eventHref(slug)}#registration`} className="small-button" aria-label={`Register for ${event.title}`}>
+                  <Link href={registrationHref(slug)} className="small-button" aria-label={`Register for ${event.title}`}>
                     Register <ArrowUpRight size={14} aria-hidden="true" />
                   </Link>
                 ) : (

@@ -1,4 +1,5 @@
 import mongoose, { Schema, type Model } from "mongoose";
+import { registrationOptions } from "@/lib/registration-options";
 
 interface Student {
   fullName: string;
@@ -7,6 +8,8 @@ interface Student {
   phone: string;
   college?: string;
   collegeKey?: string;
+  course?: (typeof registrationOptions.course)[number];
+  rollNumberKey?: string;
   branch: string;
   semesterOrYear?: string;
   batch?: string;
@@ -21,6 +24,8 @@ const StudentSchema = new Schema<Student>(
     phone: { type: String, required: true, match: /^[6-9]\d{9}$/ },
     college: { type: String, trim: true },
     collegeKey: String,
+    course: { type: String, enum: registrationOptions.course },
+    rollNumberKey: String,
     branch: { type: String, required: true, trim: true },
     semesterOrYear: { type: String, trim: true },
     batch: { type: String, trim: true },
@@ -30,8 +35,8 @@ const StudentSchema = new Schema<Student>(
 );
 
 StudentSchema.index(
-  { collegeKey: 1, rollNumber: 1 },
-  { unique: true, partialFilterExpression: { collegeKey: { $type: "string" } } },
+  { collegeKey: 1, course: 1, rollNumberKey: 1 },
+  { unique: true, partialFilterExpression: { rollNumberKey: { $type: "string" } } },
 );
 
 const Student: Model<Student> = (mongoose.models.Student as Model<Student> | undefined) ??

@@ -6,7 +6,7 @@ import connectDB from "./mongodb";
 import { eventSlugs, events, institution, type EventSlug } from "./events";
 import { ApiError, hasMongoCode } from "./http";
 import { matchingStudents, registrationDatabase, toPublicEvent, toStoredEvent } from "./registration-data";
-import { semestersForCourse } from "./registration-options";
+import { semestersByCourse, semestersForCourse } from "./registration-options";
 import type { ParticipantEdit } from "./validation";
 
 type StudentRecord = {
@@ -15,6 +15,7 @@ type StudentRecord = {
   email: string;
   phone: string;
   college?: string;
+  course?: StoredAcademicDetails["course"];
   branch: string;
   semesterOrYear?: string;
   semester?: number;
@@ -22,7 +23,7 @@ type StudentRecord = {
   rollNumber: string;
 };
 
-function studentData(student: StudentRecord | null, academics?: Partial<StoredAcademicDetails>) {
+function studentData(student: StudentRecord | null, academics?: Partial<StoredAcademicDetails>, rollNumber?: string) {
   if (!student) return null;
   return {
     _id: String(student._id),
@@ -30,13 +31,13 @@ function studentData(student: StudentRecord | null, academics?: Partial<StoredAc
     email: student.email,
     phone: student.phone,
     college: student.college ?? institution,
-    course: academics?.course ?? null,
+    course: academics?.course ?? student.course ?? null,
     branch: academics?.branch ?? student.branch,
     batch: academics?.batch ?? student.batch ?? null,
     semester: academics?.semester ?? null,
     semesterOrYear: academics?.semester ? `Semester ${academics.semester}` :
       student.semesterOrYear ?? (student.semester ? `Semester ${student.semester}` : student.batch ?? ""),
-    rollNumber: student.rollNumber,
+    rollNumber: rollNumber ?? student.rollNumber,
   };
 }
 
@@ -62,6 +63,7 @@ export async function listRegistrations(filters: URLSearchParams, limit?: number
   const search = filter("q");
   const course = filter("course");
   const branch = filter("branch");
+  const batch = filter("batch");
   const college = filter("college");
   const semester = filter("semester");
 
@@ -71,13 +73,14 @@ export async function listRegistrations(filters: URLSearchParams, limit?: number
     registrationId: row.registrationId,
     status: row.status,
     createdAt: row.createdAt.toISOString(),
-    student: studentData(row.student, row.academics),
+    student: studentData(row.student, row.academics, row.rollNumber),
     team: row.team ? { ...row.team, _id: String(row.team._id) } : null,
   })).filter(({ student, registrationId }) => {
-    const available = [registrationId, student?.fullName, student?.email, student?.phone];
+    const available = [registrationId, student?.fullName, student?.email, student?.phone, student?.rollNumber];
     return (!search || available.some((value) => value?.toLowerCase().includes(search))) &&
       (!course || student?.course?.toLowerCase() === course) &&
       (!branch || student?.branch.toLowerCase().includes(branch)) &&
+      (!batch || student?.batch?.toLowerCase() === batch) &&
       (!college || student?.college.toLowerCase().includes(college)) &&
       (!semester || student?.semesterOrYear.toLowerCase().includes(semester));
   });
@@ -126,28 +129,43 @@ export async function listTeams() {
   }));
 }
 
-export async function editRegistration(id: string, { course, branch, batch, semester, ...participant }: ParticipantEdit) {
+export async function editRegistration(id: string, { course, branch, batch, semester, rollNumber, ...participant }: ParticipantEdit) {
   const mongoose = await registrationDatabase();
   try {
     return await mongoose.connection.transaction(async (session) => {
       const registration = await Registration.findById(id).session(session);
       if (!registration) throw new ApiError(404, "Registration not found.");
+      const existing = await Student.findById(registration.student).session(session);
+      if (!existing) throw new ApiError(404, "Participant not found.");
       const nextSemester = semester ?? registration.academics?.semester;
-      const nextCourse = course ?? registration.academics?.course;
+      const nextCourse = course ?? registration.academics?.course ?? existing.course;
       if (nextSemester && !semestersForCourse(nextCourse).includes(nextSemester)) {
         throw new ApiError(400, "Select a semester available for the participant's course.");
       }
-      const { collegeKey, emailMatch, rollMatches } = await matchingStudents(participant, session, registration.student);
+      const rollChanged = rollNumber !== (registration.rollNumber ?? existing.rollNumber);
+      const nextRollNumber = rollChanged ? rollNumber : existing.rollNumber;
+      const { collegeKey, rollNumberKey, emailMatch, rollMatches } = await matchingStudents({ ...participant, course: nextCourse, rollNumber: nextRollNumber }, session, registration.student);
       if (emailMatch || rollMatches.length) throw new ApiError(409, "The email or college roll number belongs to another participant.");
+      if (existing.course && course && existing.course !== course) {
+        const otherEntries = { student: existing._id, _id: { $ne: registration._id } };
+        const incompatibleSemester = await Registration.exists({
+          ...otherEntries, "academics.semester": { $exists: true, $nin: semestersByCourse[course] },
+        }).session(session);
+        if (incompatibleSemester) throw new ApiError(400, "Another registration has a semester outside the selected course.");
+        await Registration.updateMany(otherEntries, { $set: { "academics.course": course } }, { session });
+      }
       const student = await Student.findByIdAndUpdate(registration.student, {
-        $set: { ...participant, collegeKey },
+        $set: { ...participant, collegeKey, ...(rollChanged && { rollNumber }), ...(existing.course && { course: nextCourse, rollNumberKey }) },
       }, { new: true, runValidators: true, session }).lean();
       if (!student) throw new ApiError(404, "Participant not found.");
       for (const [field, value] of Object.entries({ course, branch, batch, semester })) {
         if (value !== undefined) registration.set(`academics.${field}`, value);
       }
       if (registration.isModified("academics")) await registration.save({ session });
-      return studentData(student, registration.academics);
+      if (rollChanged) {
+        await Registration.updateMany({ student: existing._id, rollNumber: { $exists: true } }, { $set: { rollNumber } }, { session });
+      }
+      return studentData(student, registration.academics, rollChanged ? rollNumber : registration.rollNumber);
     });
   } catch (error) {
     if (hasMongoCode(error, 11000)) throw new ApiError(409, "The email or college roll number belongs to another participant.");
