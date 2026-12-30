@@ -11,6 +11,7 @@ interface Registration {
   student: Types.ObjectId;
   event: StoredEvent;
   registrationId: string;
+  rollNumber?: string;
   status: "registered" | "cancelled";
   team: Types.ObjectId | null;
   academics?: Partial<StoredAcademicDetails>;
@@ -22,6 +23,7 @@ const RegistrationSchema = new Schema<Registration>(
     student: { type: Schema.Types.ObjectId, ref: "Student", required: true },
     event: { type: String, enum: ["dsa", "english-speaking", "agentic-ai"], required: true },
     registrationId: { type: String, required: true, unique: true },
+    rollNumber: { type: String, trim: true },
     status: { type: String, enum: ["registered", "cancelled"], default: "registered" },
     team: { type: Schema.Types.ObjectId, ref: "Team", default: null },
     academics: {

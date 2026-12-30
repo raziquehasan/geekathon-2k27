@@ -1,6 +1,10 @@
 export const eventSlugs = ["agentic-ai", "dsa-challenge", "english-speaking"] as const;
 export type EventSlug = (typeof eventSlugs)[number];
 
+export function registrationHref(event: EventSlug) {
+  return `/register?event=${event}`;
+}
+
 export const events = {
   "agentic-ai": {
     title: "Agentic AI Project Showcase",

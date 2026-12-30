@@ -22,7 +22,7 @@ const participantFields = [
   { key: "rollNumber", label: "Roll or registration number", type: "text" },
 ] as const;
 
-const emptyFilters = { q: "", event: "", course: "", branch: "", semester: "", college: "" };
+const emptyFilters = { q: "", event: "", course: "", branch: "", batch: "", semester: "", college: "" };
 
 function eventTitle(event: Registration["event"]) {
   return events[event === "dsa" ? "dsa-challenge" : event].title;
@@ -90,7 +90,7 @@ function RegistrationEdit({ record, onClose, onSave, onDelete }: {
       <Basics record={record} />
       {editing && record.student ? (
         <form className={styles.stack} onSubmit={save}>
-          <p className={styles.muted}>Course, branch, batch, and semester apply to this registration. Other participant details are shared across competitions.</p>
+          <p className={styles.muted}>Branch, batch, and semester apply to this registration. For unified registrations, the course is shared across competitions.</p>
           <div className={styles.formGrid}>
             {participantFields.map((field) => {
               const { key, label } = field;
@@ -184,7 +184,7 @@ export function Registrations({ initialSearch, fixedEvent, initialEvent, notify 
       <form className={`${styles.panel} ${styles.filters}`} onSubmit={apply} aria-label="Filter registrations">
         <label className={`${styles.field} ${styles.searchField}`}>
           <span>Search</span>
-          <input type="search" placeholder="Name, email, phone, or registration ID" value={filters.q} onChange={(event) => setFilters({ ...filters, q: event.target.value })} />
+          <input type="search" placeholder="Name, email, phone, roll number, or registration ID" value={filters.q} onChange={(event) => setFilters({ ...filters, q: event.target.value })} />
         </label>
         {!fixedEvent && (
           <label className={styles.field}>
@@ -210,6 +210,13 @@ export function Registrations({ initialSearch, fixedEvent, initialEvent, notify 
           {registrationOptions.branch.map((branch) => <option key={branch} value={branch} />)}
           <option value={legacyCombinedBranch} label="Existing registrations" />
         </datalist>
+        <label className={styles.field}>
+          <span>Batch</span>
+          <select value={filters.batch} onChange={(event) => setFilters({ ...filters, batch: event.target.value })}>
+            <option value="">All batches</option>
+            {registrationOptions.batch.map((batch) => <option key={batch} value={batch}>{batch}</option>)}
+          </select>
+        </label>
         <label className={styles.field}>
           <span>Semester</span>
           <input list="registration-semester-options" value={filters.semester} onChange={(event) => setFilters({ ...filters, semester: event.target.value })} />
@@ -245,7 +252,8 @@ export function Registrations({ initialSearch, fixedEvent, initialEvent, notify 
                   <tr key={record._id}>
                     <td>
                       <strong>{record.student?.fullName || "Participant unavailable"}</strong>
-                      <small>{record.student?.email || record.registrationId}</small>
+                      <small>{record.student?.rollNumber || record.registrationId}</small>
+                      <small>{record.student?.email}</small>
                     </td>
                     <td>{eventTitle(record.event)}<small>{record.registrationId}</small></td>
                     <td>{record.student?.college || "Unavailable"}<small>{record.student?.branch} {record.student?.semesterOrYear}</small></td>

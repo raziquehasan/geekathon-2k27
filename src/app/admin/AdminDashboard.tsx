@@ -20,6 +20,7 @@ import styles from "./admin.module.css";
 const navigation = [
   { id: "overview", title: "Overview", icon: LayoutDashboard },
   { id: "registrations", title: "All Registrations", icon: ClipboardList },
+  { id: "agentic", title: "Agentic AI Participants", icon: Activity },
   { id: "teams", title: "Agentic AI Teams", icon: UsersRound },
   { id: "dsa", title: "DSA Participants", icon: Braces },
   { id: "english", title: "Public Speaking Participants", icon: MicVocal },
@@ -35,7 +36,7 @@ const metrics = [
   { key: "uniqueParticipants", label: "Unique participants", icon: Users },
   { key: "totalRegistrations", label: "Event registrations", icon: ClipboardList },
   { key: "totalTeams", label: "Agentic AI teams", icon: UsersRound },
-  { key: "agenticParticipants", label: "Agentic AI participants", icon: Activity },
+  { key: "agenticParticipants", label: "Agentic AI registrations", icon: Activity },
   { key: "dsaRegistrations", label: "DSA registrations", icon: Braces },
   { key: "englishRegistrations", label: "Public Speaking registrations", icon: MicVocal },
 ] as const;
@@ -153,11 +154,11 @@ export default function AdminDashboard() {
         {view.section === "overview" && (
           <Overview onInspect={(id) => navigate("registrations", id)} onAll={() => navigate("registrations")} />
         )}
-        {(view.section === "registrations" || view.section === "dsa" || view.section === "english") && (
+        {(view.section === "registrations" || view.section === "agentic" || view.section === "dsa" || view.section === "english") && (
           <Registrations
             key={`${view.section}-${view.query}-${view.aiOnly}`}
             initialSearch={view.query}
-            fixedEvent={view.section === "dsa" ? "dsa-challenge" : view.section === "english" ? "english-speaking" : undefined}
+            fixedEvent={view.section === "agentic" ? "agentic-ai" : view.section === "dsa" ? "dsa-challenge" : view.section === "english" ? "english-speaking" : undefined}
             initialEvent={view.aiOnly ? "agentic-ai" : undefined}
             notify={setNotice}
           />
