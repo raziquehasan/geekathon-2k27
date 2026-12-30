@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isGitHubUrl, isLinkedInUrl, isPhotoUrl } from "./core-team";
 import { eventSlugs } from "./events";
-import { registrationOptions } from "./registration-options";
+import { registrationOptions, semestersByCourse, semestersForCourse } from "./registration-options";
 
 const required = (max: number) => z.string().trim().min(1, "This field is required.").max(max);
 
@@ -12,7 +12,6 @@ const participantDetailsSchema = z.object({
     .transform((value) => value.replace(/[\s()-]/g, "").replace(/^\+91(?=\d{10}$)/, ""))
     .pipe(z.string().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number.")),
   college: required(160),
-  semesterOrYear: required(40),
   rollNumber: required(80).transform((value) => value.toUpperCase()),
 });
 
@@ -20,21 +19,26 @@ const academicDetailsSchema = z.object({
   course: z.enum(registrationOptions.course, "Select a course from the list."),
   branch: z.enum(registrationOptions.branch, "Select a branch from the list."),
   batch: z.enum(registrationOptions.batch, "Select your admission year from the list."),
+  semester: z.enum(semestersByCourse["B.Tech"], "Select your semester."),
 });
 
-export const participantSchema = participantDetailsSchema.extend(academicDetailsSchema.shape);
+export const participantSchema = participantDetailsSchema.extend(academicDetailsSchema.shape)
+  .refine(({ course, semester }) => semestersForCourse(course).includes(semester), {
+    path: ["semester"],
+    message: "Select a semester available for your course.",
+  });
 export const participantEditSchema = participantDetailsSchema.extend(academicDetailsSchema.partial().shape);
 
 export type AcademicDetails = z.output<typeof academicDetailsSchema>;
 export type ParticipantInput = z.input<typeof participantSchema>;
 export type ParticipantEdit = z.output<typeof participantEditSchema>;
 
-export const individualSchema = participantSchema.extend({
+export const individualSchema = participantSchema.safeExtend({
   event: z.enum(["dsa-challenge", "english-speaking"]),
 });
 
-export const createTeamSchema = participantSchema.extend({ teamName: required(60) });
-export const joinTeamSchema = participantSchema.extend({
+export const createTeamSchema = participantSchema.safeExtend({ teamName: required(60) });
+export const joinTeamSchema = participantSchema.safeExtend({
   teamCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{5,32}$/, "Enter a valid team code."),
 });
 

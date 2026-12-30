@@ -12,6 +12,7 @@ export interface Participant {
   course: string | null;
   branch: string;
   batch: string | null;
+  semester: string | null;
   semesterOrYear: string;
   rollNumber: string;
 }

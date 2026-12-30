@@ -1,5 +1,5 @@
 import mongoose, { Schema, type Model, type Types } from "mongoose";
-import { legacyCombinedBranch, registrationOptions } from "@/lib/registration-options";
+import { legacyCombinedBranch, registrationOptions, semestersByCourse } from "@/lib/registration-options";
 import type { AcademicDetails } from "@/lib/validation";
 
 export type StoredEvent = "agentic-ai" | "dsa" | "english-speaking";
@@ -28,6 +28,7 @@ const RegistrationSchema = new Schema<Registration>(
       course: { type: String, enum: [...registrationOptions.course] },
       branch: { type: String, enum: [...registrationOptions.branch, legacyCombinedBranch] },
       batch: { type: String, enum: [...registrationOptions.batch] },
+      semester: { type: String, enum: [...semestersByCourse["B.Tech"]] },
     },
   },
   { timestamps: true },

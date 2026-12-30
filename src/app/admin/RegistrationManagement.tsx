@@ -3,7 +3,7 @@
 import { ArrowDownToLine, Search, UsersRound } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { events, eventSlugs, type EventSlug } from "@/lib/events";
-import { legacyCombinedBranch, registrationOptions } from "@/lib/registration-options";
+import { legacyCombinedBranch, registrationOptions, semestersByCourse, semestersForCourse } from "@/lib/registration-options";
 import {
   adminRequest, errorMessage, formatTimestamp, useAdminData, type Participant, type Registration, type Team,
 } from "./admin-data";
@@ -18,7 +18,7 @@ const participantFields = [
   { key: "course", label: "Course", options: registrationOptions.course },
   { key: "branch", label: "Branch", options: registrationOptions.branch },
   { key: "batch", label: "Batch", options: registrationOptions.batch },
-  { key: "semesterOrYear", label: "Semester or year", type: "text" },
+  { key: "semester", label: "Semester", options: semestersByCourse["B.Tech"] },
   { key: "rollNumber", label: "Roll or registration number", type: "text" },
 ] as const;
 
@@ -51,6 +51,19 @@ function RegistrationEdit({ record, onClose, onSave, onDelete }: {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [course, setCourse] = useState(record.student?.course ?? "");
+  const [semester, setSemester] = useState(record.student?.semester ?? "");
+
+  function startEditing() {
+    setCourse(record.student?.course ?? "");
+    setSemester(record.student?.semester ?? "");
+    setEditing(true);
+  }
+
+  function updateCourse(value: string) {
+    setCourse(value);
+    if (!semestersForCourse(value).includes(semester)) setSemester("");
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -77,16 +90,29 @@ function RegistrationEdit({ record, onClose, onSave, onDelete }: {
       <Basics record={record} />
       {editing && record.student ? (
         <form className={styles.stack} onSubmit={save}>
-          <p className={styles.muted}>Course, branch, and batch apply to this registration. Other participant details are shared across competitions.</p>
+          <p className={styles.muted}>Course, branch, batch, and semester apply to this registration. Other participant details are shared across competitions.</p>
           <div className={styles.formGrid}>
             {participantFields.map((field) => {
               const { key, label } = field;
               const value = record.student?.[key] ?? "";
+              if (key === "semester") {
+                const previous = !value && record.student?.semesterOrYear;
+                return (
+                  <label className={styles.field} key={key}>
+                    <span>{label}</span>
+                    <select name={key} value={semester} disabled={!course} required={Boolean(value)}
+                      onChange={(event) => setSemester(event.target.value)}>
+                      <option value="" disabled>{previous ? `${previous} (existing)` : "Select a semester"}</option>
+                      {semestersForCourse(course).map((option) => <option key={option} value={option}>Semester {option}</option>)}
+                    </select>
+                  </label>
+                );
+              }
               return (
                 <label className={styles.field} key={key}>
                   <span>{label}</span>
                   {"options" in field ? (
-                    <select name={key} defaultValue={value}>
+                    <select name={key} defaultValue={value} onChange={key === "course" ? (event) => updateCourse(event.target.value) : undefined}>
                       <option value="" disabled>Not recorded</option>
                       {value && !field.options.some((option) => option === value) && <option value={value}>{value} (existing)</option>}
                       {field.options.map((option) => <option value={option} key={option}>{option}</option>)}
@@ -107,13 +133,13 @@ function RegistrationEdit({ record, onClose, onSave, onDelete }: {
           {record.student ? (
             <dl className={styles.detailsGrid}>
               {participantFields.map(({ key, label }) => (
-                <div key={key}><dt>{label}</dt><dd>{record.student?.[key] || "Not recorded"}</dd></div>
+                <div key={key}><dt>{label}</dt><dd>{(key === "semester" ? record.student?.semesterOrYear : record.student?.[key]) || "Not recorded"}</dd></div>
               ))}
             </dl>
           ) : <p className={styles.muted}>Participant details are unavailable.</p>}
           <div className={styles.actionSplit}>
             <button type="button" className={styles.danger} onClick={onDelete}>Delete registration</button>
-            {record.student && <button type="button" className={styles.primary} onClick={() => setEditing(true)}>Edit participant</button>}
+            {record.student && <button type="button" className={styles.primary} onClick={startEditing}>Edit participant</button>}
           </div>
         </>
       )}
@@ -185,9 +211,12 @@ export function Registrations({ initialSearch, fixedEvent, initialEvent, notify 
           <option value={legacyCombinedBranch} label="Existing registrations" />
         </datalist>
         <label className={styles.field}>
-          <span>Semester or year</span>
-          <input value={filters.semester} onChange={(event) => setFilters({ ...filters, semester: event.target.value })} />
+          <span>Semester</span>
+          <input list="registration-semester-options" value={filters.semester} onChange={(event) => setFilters({ ...filters, semester: event.target.value })} />
         </label>
+        <datalist id="registration-semester-options">
+          {semestersByCourse["B.Tech"].map((semester) => <option key={semester} value={`Semester ${semester}`} />)}
+        </datalist>
         <label className={styles.field}>
           <span>College</span>
           <input value={filters.college} onChange={(event) => setFilters({ ...filters, college: event.target.value })} />
