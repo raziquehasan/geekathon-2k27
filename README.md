@@ -2,6 +2,29 @@
 
 Geeky MACET’s college event portal for the Agentic AI Project Showcase, DSA Coding Challenge, and English Speaking Competition at MACET, Patna.
 
+## Live website
+
+**[Visit Geekathon 2K27](https://geekathon-2k27.vercel.app/)**
+
+| Page | Link |
+| --- | --- |
+| Competitions | [Explore events](https://geekathon-2k27.vercel.app/events) |
+| Registration | [Register](https://geekathon-2k27.vercel.app/register) |
+| Problem statements | [View problem statements](https://geekathon-2k27.vercel.app/problem-statements) |
+| Schedule | [View schedule](https://geekathon-2k27.vercel.app/schedule) |
+| Core team | [Meet the team](https://geekathon-2k27.vercel.app/#core-team) |
+
+## Features
+
+- Responsive event website with three competitions.
+- Student registration without accounts, including AI team creation and joining via team codes.
+- Authenticated admin dashboard for registrations, CSV exports, event settings, announcements, problem statements, and core team management.
+- MongoDB Atlas persistence and dynamic public content.
+
+## Tech stack
+
+Next.js App Router, TypeScript, React, MongoDB Atlas, Mongoose, and Vercel.
+
 ## Run locally
 
 Use Node.js 22.18 or later on the 22.x line, or Node.js 24 LTS. These versions satisfy the installed lint dependencies.
@@ -11,7 +34,7 @@ Use Node.js 22.18 or later on the 22.x line, or Node.js 24 LTS. These versions s
 3. Run `npm run dev` and open [http://localhost:3000](http://localhost:3000).
 4. Check [http://localhost:3000/api/health](http://localhost:3000/api/health) for database connectivity.
 
-Set `SITE_URL` to the public origin when you are ready to publish a sitemap.
+Set `SITE_URL` to `https://geekathon-2k27.vercel.app` for the production sitemap.
 
 ## Admin setup
 
@@ -36,6 +59,18 @@ npm run seed:core-team
 The seed is idempotent and will not overwrite later admin edits. Manage members from **Core Team** in the admin dashboard.
 
 The admin login and registration rate limits use memory in the running app process.
+
+## Deployment
+
+Import the repository into Vercel using the Next.js preset and a compatible Node.js version. Configure the following environment variables:
+
+- `MONGODB_URI`
+- `ADMIN_EMAIL`
+- `ADMIN_PASSWORD_HASH`
+- `JWT_SECRET`
+- `SITE_URL`
+
+For individual Vercel environment variable fields, enter raw values without surrounding quotes or dotenv-specific dollar-sign escapes. Never commit actual credentials. Verify connectivity using [the production health endpoint](https://geekathon-2k27.vercel.app/api/health).
 
 ## Checks
 
