@@ -1,6 +1,6 @@
 import { requireAdmin } from "@/lib/auth";
 import {
-  adminStats, deleteRegistration, editRegistration, listRegistrations, listTeams, registrationsCsv,
+  adminStats, editRegistration, listRegistrations, listTeams, registrationsCsv,
 } from "@/lib/admin-data";
 import { ApiError, apiSuccess, readBody, requireObjectId, respond } from "@/lib/http";
 import { serializeCoreTeamMember } from "@/lib/core-team";
@@ -16,6 +16,9 @@ import CoreTeamMember from "@/models/CoreTeamMember";
 import EventSettings from "@/models/EventSettings";
 import ProblemStatement from "@/models/ProblemStatement";
 import Team from "@/models/Team";
+import { getManagementRequests, resolveManagementRequest } from "@/lib/management-requests";
+import { managementActionSchema, requestDecisionSchema } from "@/lib/management-validation";
+import { getStudentManagement, manageStudent, searchStudents, withdrawRegistration } from "@/lib/student-management";
 
 type Context = { params: Promise<{ resource: string[] }> };
 
@@ -28,6 +31,11 @@ export async function GET(request: Request, context: Context) {
     await requireAdmin(request);
     const { resource: [name, second, ...extra] } = await context.params;
     const filters = new URL(request.url).searchParams;
+    if (name === "student-management" && !extra.length) {
+      if (!second) return apiSuccess(await searchStudents(filters.get("q") ?? ""));
+      requireObjectId(second);
+      return apiSuccess(await getStudentManagement(second));
+    }
     if (name === "registrations" && second === "export" && !extra.length) {
       return new Response(await registrationsCsv(filters), {
         headers: {
@@ -42,6 +50,7 @@ export async function GET(request: Request, context: Context) {
       case "stats": return apiSuccess(await adminStats());
       case "registrations": return apiSuccess(await listRegistrations(filters));
       case "teams": return apiSuccess(await listTeams());
+      case "change-requests": return apiSuccess(await getManagementRequests(filters.get("status"), filters.get("page")));
       case "settings": return apiSuccess(await getEventSettings());
       case "problems":
         await connectDB();
@@ -90,6 +99,11 @@ export async function PATCH(request: Request, context: Context) {
     const { resource: [name, id, ...extra] } = await context.params;
     if (!id || extra.length) return missingRoute();
     requireObjectId(id);
+    if (name === "student-management") return apiSuccess(await manageStudent(id, await readBody(request, managementActionSchema)));
+    if (name === "change-requests") {
+      await resolveManagementRequest(id, await readBody(request, requestDecisionSchema));
+      return apiSuccess(null);
+    }
     if (name === "registrations") return apiSuccess(await editRegistration(id, await readBody(request, participantEditSchema)));
     if (name === "problems") {
       const data = await readBody(request, problemSchema);
@@ -125,7 +139,7 @@ export async function DELETE(request: Request, context: Context) {
     if (!id || extra.length) return missingRoute();
     requireObjectId(id);
     if (name === "registrations") {
-      await deleteRegistration(id);
+      await withdrawRegistration(id);
       return apiSuccess(null);
     }
     if (name === "problems") {

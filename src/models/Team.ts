@@ -6,6 +6,7 @@ interface Team {
   teamCode: string;
   leader: Types.ObjectId;
   members: Types.ObjectId[];
+  formerMembers?: Types.ObjectId[];
   problemStatement: Types.ObjectId | null;
   status: "active" | "cancelled";
   createdAt: Date;
@@ -23,6 +24,7 @@ const TeamSchema = new Schema<Team>(
         message: "Teams must have between 1 and 6 members.",
       },
     },
+    formerMembers: { type: [{ type: Schema.Types.ObjectId, ref: "Student" }], default: undefined },
     problemStatement: { type: Schema.Types.ObjectId, ref: "ProblemStatement", default: null },
     status: { type: String, enum: ["active", "cancelled"], default: "active" },
   },

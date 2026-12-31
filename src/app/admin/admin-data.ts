@@ -40,7 +40,9 @@ export interface Team {
 export interface Stats {
   uniqueParticipants: number;
   totalRegistrations: number;
+  withdrawnRegistrations: number;
   totalTeams: number;
+  cancelledTeams: number;
   agenticParticipants: number;
   dsaRegistrations: number;
   englishRegistrations: number;

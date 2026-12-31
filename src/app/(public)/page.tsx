@@ -89,6 +89,11 @@ function RegistrationActions({ state, hero = false }: { state: RegistrationState
       <Link className={"button button-quiet " + styles.secondaryButton} href={hero ? "#events" : "/events"}>
         Explore Events {hero && <ArrowDown size={15} aria-hidden="true" />}
       </Link>
+      {hero && (
+        <Link className={"button button-quiet " + styles.secondaryButton} href="/manage-registration">
+          Manage Registration <FilePenLine size={15} aria-hidden="true" />
+        </Link>
+      )}
     </div>
   );
 }

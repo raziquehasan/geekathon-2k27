@@ -1,0 +1,153 @@
+.requestList button[data-selected="true"] {
+  border-color: var(--admin-accent);
+  color: var(--admin-accent);
+}
+
+.recordSummary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  overflow-wrap: anywhere;
+}
+
+.recordSummary p {
+  color: var(--admin-muted);
+  font-size: .85rem;
+}
+
+.recordPanel,
+.requestPanel {
+  overflow-wrap: anywhere;
+}
+
+.recordPanel {
+  border-top: 2px solid #386457;
+}
+
+.requestPanel {
+  border-top: 2px solid #548e9b;
+}
+
+.requestMessage {
+  padding: 12px;
+  border-left: 2px solid #62cce2;
+  background: #101f29;
+  white-space: pre-wrap;
+}
+
+.recordsList {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recordsList li {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  border-bottom: 1px solid var(--admin-line);
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+
+.recordsList li:first-child {
+  border-top: 1px solid var(--admin-line);
+}
+
+.recordsList strong,
+.recordsList small {
+  display: block;
+}
+
+.recordsList small {
+  margin-top: 3px;
+  color: var(--admin-muted);
+}
+
+.searchForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.sectionSwitch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sectionSwitch [aria-pressed="true"] {
+  border-color: #375d50;
+  background: #162e27;
+  color: var(--admin-accent);
+}
+
+.checkboxStack {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.checkboxStack legend {
+  padding: 0 0 6px;
+  font-weight: 680;
+}
+
+.badgeActive,
+.badgeWithdrawn {
+  flex: none;
+  padding: 3px 7px;
+  border: 1px solid #315c4d;
+  border-radius: 5px;
+  background: #142922;
+  color: var(--admin-accent);
+  font-size: .78rem;
+}
+
+.badgeWithdrawn {
+  border-color: #63434b;
+  background: #281c24;
+  color: var(--admin-danger);
+}
+
+.verifiedGate {
+  align-items: flex-start;
+}
+
+.verifiedGate input {
+  margin-top: 3px;
+}
+
+.profileControl {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.statusNotice {
+  border-left: 2px solid #315f69;
+  padding: 4px 10px;
+  color: var(--admin-muted);
+  font-size: .86rem;
+}
+
+@media (max-width: 500px) {
+  .searchForm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .searchForm button {
+    justify-self: start;
+  }
+}

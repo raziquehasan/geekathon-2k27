@@ -6,7 +6,7 @@ import { generateRollNumber, registrationOptions, rollNumberPrefix, semestersByC
 
 const required = (max: number) => z.string().trim().min(1, "This field is required.").max(max);
 
-const participantDetailsSchema = z.object({
+export const participantDetailsSchema = z.object({
   fullName: required(120),
   email: z.string().trim().toLowerCase().max(254).pipe(z.email("Enter a valid email address.")),
   phone: z.string().trim().max(40)
@@ -28,13 +28,21 @@ const participantSchema = participantDetailsSchema.extend(academicDetailsSchema.
     message: "Select a semester available for your course.",
   });
 const historicalRollNumber = required(80).transform((value) => value.toUpperCase());
-const manualRollNumber = required(80)
+export const manualRollNumberSchema = required(80)
   .transform((value) => value.normalize("NFKC").toUpperCase())
   .pipe(z.string().max(80).regex(/^[\p{L}\p{N}][\p{L}\p{N} ./_-]*[\p{L}\p{N}]$|^[\p{L}\p{N}]$/u,
     "Enter your complete official roll number using letters, digits, spaces, periods, slashes, hyphens, or underscores."));
-const studentNumber = z.string().regex(/^\d{2}$/, "Enter exactly two digits.");
-const teamName = required(60);
-const teamCode = z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{5,32}$/, "Enter a valid team code.");
+export const studentNumberSchema = z.string().regex(/^\d{2}$/, "Enter exactly two digits.");
+const teamNameKey = (name: string) => name.normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+const reservedTeamNames = ["Geekathon", "Geeky MACET", ...eventSlugs.flatMap((slug) => [events[slug].title, events[slug].subtitle])]
+  .map(teamNameKey);
+export const teamNameSchema = required(60)
+  .refine((value) => !/[\p{C}\p{Zl}\p{Zp}]/u.test(value), "Use a team name without control characters.")
+  .refine((value) => {
+    const key = teamNameKey(value);
+    return Boolean(key) && !reservedTeamNames.some((name) => key.includes(name));
+  }, "Choose a distinctive team name without official competition or organizer names.");
+export const teamCodeSchema = z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{5,32}$/, "Enter a valid team code.");
 
 export const participantEditSchema = participantDetailsSchema.extend({ ...academicDetailsSchema.partial().shape, rollNumber: historicalRollNumber });
 
@@ -47,19 +55,19 @@ export const individualSchema = legacyParticipantSchema.safeExtend({
   event: z.enum(["dsa-challenge", "english-speaking"]),
 });
 
-export const createTeamSchema = legacyParticipantSchema.safeExtend({ teamName });
-export const joinTeamSchema = legacyParticipantSchema.safeExtend({ teamCode });
+export const createTeamSchema = legacyParticipantSchema.safeExtend({ teamName: teamNameSchema });
+export const joinTeamSchema = legacyParticipantSchema.safeExtend({ teamCode: teamCodeSchema });
 
 export const agenticDetailsSchema = z.discriminatedUnion("mode", [
-  z.strictObject({ mode: z.literal("create-team"), teamName }),
-  z.strictObject({ mode: z.literal("join-team"), teamCode }),
+  z.strictObject({ mode: z.literal("create-team"), teamName: teamNameSchema }),
+  z.strictObject({ mode: z.literal("join-team"), teamCode: teamCodeSchema }),
 ]);
 
 export const unifiedRegistrationSchema = participantSchema.safeExtend({
   competitions: z.array(z.enum(eventSlugs)).min(1, "Select at least one competition.").max(eventSlugs.length),
   rollNumberInput: z.discriminatedUnion("mode", [
-    z.strictObject({ mode: z.literal("generated"), studentNumber }),
-    z.strictObject({ mode: z.literal("manual"), rollNumber: manualRollNumber }),
+    z.strictObject({ mode: z.literal("generated"), studentNumber: studentNumberSchema }),
+    z.strictObject({ mode: z.literal("manual"), rollNumber: manualRollNumberSchema }),
   ]),
   agentic: agenticDetailsSchema.optional(),
 }).strict().superRefine(({ competitions, agentic, rollNumberInput, branch, college }, ctx) => {
@@ -83,10 +91,10 @@ export type UnifiedRegistration = z.output<typeof unifiedRegistrationSchema>;
 
 export function validateLegacyRollNumber(participant: Participant) {
   const prefix = rollNumberPrefix(participant.branch, participant.college);
-  if (prefix === null) return manualRollNumber.safeParse(participant.rollNumber);
+  if (prefix === null) return manualRollNumberSchema.safeParse(participant.rollNumber);
   const digits = participant.rollNumber.slice(1, 3);
   return z.literal(generateRollNumber(prefix, digits, participant.batch))
-    .refine(() => studentNumber.safeParse(digits).success).safeParse(participant.rollNumber);
+    .refine(() => studentNumberSchema.safeParse(digits).success).safeParse(participant.rollNumber);
 }
 
 const competitionSettingsSchema = z.object({

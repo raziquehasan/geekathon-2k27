@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import {
-  Activity, Bell, Braces, ClipboardList, FileText, LayoutDashboard,
-  LogOut, Menu, MicVocal, Settings, Users, UsersRound, X,
+  Activity, Bell, Braces, ClipboardCheck, ClipboardList, FileText, LayoutDashboard,
+  LogOut, Menu, MicVocal, Settings, UserRound, Users, UsersRound, X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -15,11 +15,15 @@ import { DataState } from "./AdminUi";
 import { Registrations, Teams } from "./RegistrationManagement";
 import { ContentManagement, SettingsManagement } from "./EventManagement";
 import { CoreTeamManagement } from "./CoreTeamManagement";
+import { ChangeRequests, StudentRecords } from "./StudentManagement";
+import { participationStatus } from "./StudentEditor";
 import styles from "./admin.module.css";
 
 const navigation = [
   { id: "overview", title: "Overview", icon: LayoutDashboard },
   { id: "registrations", title: "All Registrations", icon: ClipboardList },
+  { id: "students", title: "Student records", icon: UserRound },
+  { id: "requests", title: "Change requests", icon: ClipboardCheck },
   { id: "agentic", title: `${events["agentic-ai"].title} participants`, icon: Activity },
   { id: "teams", title: `${events["agentic-ai"].title} teams`, icon: UsersRound },
   { id: "dsa", title: `${events["dsa-challenge"].title} participants`, icon: Braces },
@@ -33,12 +37,14 @@ const navigation = [
 type Section = (typeof navigation)[number]["id"];
 
 const metrics = [
-  { key: "uniqueParticipants", label: "Unique participants", icon: Users },
-  { key: "totalRegistrations", label: "Event registrations", icon: ClipboardList },
-  { key: "totalTeams", label: `${events["agentic-ai"].title} teams`, icon: UsersRound },
-  { key: "agenticParticipants", label: `${events["agentic-ai"].title} registrations`, icon: Activity },
-  { key: "dsaRegistrations", label: `${events["dsa-challenge"].title} registrations`, icon: Braces },
-  { key: "englishRegistrations", label: `${events["english-speaking"].title} registrations`, icon: MicVocal },
+  { key: "uniqueParticipants", label: "Unique active participants", icon: Users },
+  { key: "totalRegistrations", label: "Active event registrations", icon: ClipboardList },
+  { key: "withdrawnRegistrations", label: "Withdrawn registrations", icon: ClipboardCheck },
+  { key: "totalTeams", label: `${events["agentic-ai"].title} active teams`, icon: UsersRound },
+  { key: "cancelledTeams", label: `${events["agentic-ai"].title} closed teams`, icon: UsersRound },
+  { key: "agenticParticipants", label: `${events["agentic-ai"].title} active registrations`, icon: Activity },
+  { key: "dsaRegistrations", label: `${events["dsa-challenge"].title} active registrations`, icon: Braces },
+  { key: "englishRegistrations", label: `${events["english-speaking"].title} active registrations`, icon: MicVocal },
 ] as const;
 
 function Overview({ onInspect, onAll }: { onInspect: (id: string) => void; onAll: () => void }) {
@@ -65,12 +71,13 @@ function Overview({ onInspect, onAll }: { onInspect: (id: string) => void; onAll
         {data.recent.length ? (
           <div className={styles.tableScroll} role="region" aria-label="Recent registration table" tabIndex={0}>
             <table className={styles.table}>
-              <thead><tr><th scope="col">Participant</th><th scope="col">Competition</th><th scope="col">Course</th><th scope="col">Registered (IST)</th><th scope="col">Registration ID</th></tr></thead>
+              <thead><tr><th scope="col">Participant</th><th scope="col">Competition</th><th scope="col">Status</th><th scope="col">Course</th><th scope="col">Registered (IST)</th><th scope="col">Registration ID</th></tr></thead>
               <tbody>
                 {data.recent.map((registration) => (
                   <tr key={registration._id}>
                     <td><strong>{registration.student?.fullName || "Participant unavailable"}</strong></td>
                     <td>{events[registration.event === "dsa" ? "dsa-challenge" : registration.event].title}</td>
+                    <td>{participationStatus(registration.status)}</td>
                     <td>{registration.student?.course || "Not recorded"}</td>
                     <td>{formatTimestamp(registration.createdAt)}</td>
                     <td><button type="button" className={styles.codeAction} onClick={() => onInspect(registration.registrationId)}>{registration.registrationId}</button></td>
@@ -87,7 +94,7 @@ function Overview({ onInspect, onAll }: { onInspect: (id: string) => void; onAll
 
 export default function AdminDashboard() {
   const router = useRouter();
-  const [view, setView] = useState<{ section: Section; query: string; aiOnly?: boolean }>({ section: "overview", query: "" });
+  const [view, setView] = useState<{ section: Section; parameter: string }>({ section: "overview", parameter: "" });
   const [expanded, setExpanded] = useState(false);
   const [notice, setNotice] = useState("");
   const [sessionError, setSessionError] = useState("");
@@ -95,8 +102,8 @@ export default function AdminDashboard() {
   const heading = useRef<HTMLHeadingElement>(null);
   const active = navigation.find(({ id }) => id === view.section) ?? navigation[0];
 
-  function navigate(section: Section, query = "", aiOnly = false) {
-    setView({ section, query, aiOnly });
+  function navigate(section: Section, parameter = "") {
+    setView({ section, parameter });
     setExpanded(false);
     setNotice("");
     requestAnimationFrame(() => heading.current?.focus());
@@ -154,16 +161,18 @@ export default function AdminDashboard() {
         {view.section === "overview" && (
           <Overview onInspect={(id) => navigate("registrations", id)} onAll={() => navigate("registrations")} />
         )}
+        {view.section === "students" && <StudentRecords key={view.parameter} initialStudentId={view.parameter} notify={setNotice} />}
+        {view.section === "requests" && <ChangeRequests notify={setNotice} />}
         {(view.section === "registrations" || view.section === "agentic" || view.section === "dsa" || view.section === "english") && (
           <Registrations
-            key={`${view.section}-${view.query}-${view.aiOnly}`}
-            initialSearch={view.query}
+            key={`${view.section}-${view.parameter}`}
+            initialSearch={view.parameter}
             fixedEvent={view.section === "agentic" ? "agentic-ai" : view.section === "dsa" ? "dsa-challenge" : view.section === "english" ? "english-speaking" : undefined}
-            initialEvent={view.aiOnly ? "agentic-ai" : undefined}
             notify={setNotice}
+            onManage={(studentId) => navigate("students", studentId)}
           />
         )}
-        {view.section === "teams" && <Teams onInspect={(email) => navigate("registrations", email, true)} />}
+        {view.section === "teams" && <Teams onInspect={(studentId) => navigate("students", studentId)} />}
         {view.section === "problems" && <ContentManagement key="problems" resource="problems" notify={setNotice} />}
         {view.section === "announcements" && <ContentManagement key="announcements" resource="announcements" notify={setNotice} />}
         {view.section === "core-team" && <CoreTeamManagement notify={setNotice} />}

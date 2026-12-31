@@ -96,32 +96,10 @@ async function registerInTransaction({ competitions, agentic, participant }: Uni
 
   const { course, branch, batch, semester } = participant;
   const { collegeKey, rollNumberKey, emailMatch, rollMatches } = await matchingStudents(participant, session);
-  let student = rollMatches[0];
-  if (student) {
-    const ids = rollMatches.map(({ _id }) => _id);
-    const duplicates = await Registration.find({ student: { $in: ids }, event: { $in: competitions.map(toStoredEvent) } })
-      .select("event").session(session).lean();
-    const duplicateEvents = competitions.filter((event) => duplicates.some((entry) => entry.event === toStoredEvent(event)));
-    if (duplicateEvents.length) {
-      const titles = duplicateEvents.map((event) => events[event].title).join(", ");
-      throw new ApiError(409, `This roll number is already registered for ${titles}. Deselect the registered competitions and submit again.`);
-    }
-    if (competitions.includes("agentic-ai") && await Team.exists({
-      $or: [{ members: { $in: ids } }, { leader: { $in: ids } }],
-    }).session(session)) {
-      throw new ApiError(409, `This roll number already belongs to a team for ${events["agentic-ai"].title} Deselect this competition and submit again.`);
-    }
+  if (emailMatch || rollMatches.length) {
+    throw new ApiError(409, "These details could not be used for a new registration. Use Manage Registration to request changes to an existing entry.");
   }
-  if (rollMatches.length > 1 || (emailMatch && !student?._id.equals(emailMatch._id))) {
-    throw new ApiError(409, "The email and college roll number conflict with an existing record. Check your details or contact the organizers.");
-  }
-  if (student) {
-    // Serialize concurrent registrations and deletion without replacing an existing student's contact details.
-    const locked = await Student.updateOne({ _id: student._id }, { $inc: { __v: 1 } }, { session });
-    if (!locked.matchedCount) throw new ApiError(409, "This student record changed. Please submit your registration again.");
-  } else {
-    [student] = await Student.create([{ ...participant, semester: Number(semester), collegeKey, rollNumberKey }], { session });
-  }
+  const [student] = await Student.create([{ ...participant, semester: Number(semester), collegeKey, rollNumberKey }], { session });
 
   let team: { _id: Types.ObjectId; teamName: string; teamCode: string } | null = null;
   if (agentic?.mode === "create-team") {
@@ -135,11 +113,11 @@ async function registerInTransaction({ competitions, agentic, participant }: Uni
   if (agentic?.mode === "join-team") {
     team = await Team.findOneAndUpdate({
       teamCode: agentic.teamCode,
-      status: "active",
+      status: { $ne: "cancelled" },
       [`members.${agenticTeamCapacity - 1}`]: { $exists: false },
     }, { $push: { members: student._id } }, { session }).select("teamName teamCode");
     if (!team) {
-      const exists = await Team.exists({ teamCode: agentic.teamCode, status: "active" }).session(session);
+      const exists = await Team.exists({ teamCode: agentic.teamCode, status: { $ne: "cancelled" } }).session(session);
       throw exists ? new ApiError(409, "This team already has six members.") : new ApiError(404, "No active team matches that code.");
     }
   }

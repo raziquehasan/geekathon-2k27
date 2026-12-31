@@ -1,0 +1,168 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.58fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "form deadline"
+    "form verification";
+  align-items: start;
+  gap: .9rem clamp(1rem, 3vw, 2rem);
+}
+
+.deadline,
+.verification {
+  min-width: 0;
+  padding: clamp(1rem, 2.8vw, 1.45rem);
+  border: 1px solid var(--outline);
+  border-left-color: #59b6b8;
+  border-radius: .3rem;
+  background: #0e1924;
+}
+
+.deadline {
+  grid-area: deadline;
+  background: linear-gradient(130deg, #112a31, #101721 70%);
+}
+
+.verification {
+  grid-area: verification;
+  border-left-color: #a783d5;
+}
+
+.layout h2 {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  color: var(--foreground);
+  font: 680 clamp(1rem, 2.8vw, 1.25rem)/1.35 var(--display);
+}
+
+.layout h2 svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.verification h2 svg { color: #d0aff8; }
+
+.deadline time {
+  display: block;
+  margin-top: .55rem;
+  color: #e3f8fc;
+  font-size: clamp(.9rem, 2.6vw, 1.03rem);
+  font-weight: 650;
+}
+
+.countdown {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .4rem;
+  margin-top: .85rem;
+}
+
+.countdown div {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: .15rem;
+  min-width: 0;
+  padding-block: .45rem;
+  border: 1px solid #345661;
+  border-radius: .25rem;
+  background: #081721;
+}
+
+.countdown dt { color: #b0c6cf; font-size: clamp(.65rem, 2.2vw, .73rem); }
+.countdown dd { color: #83eeeb; font: 700 clamp(.96rem, 3vw, 1.25rem)/1.25 var(--mono); font-variant-numeric: tabular-nums; }
+
+.verification p,
+.clockNote,
+.deadlineClosed,
+.confirmation p {
+  margin-top: .55rem;
+  color: var(--muted);
+  font-size: .9rem;
+  line-height: 1.55;
+}
+
+.deadlineClosed { color: #ffe1a4; }
+.clockRetry { display: grid; justify-items: start; gap: .3rem; }
+.clockRetry button { text-align: start; }
+
+.formPanel {
+  grid-area: form;
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 1.85rem);
+}
+
+.formPanel > h2 { margin: 0 0 1.25rem; }
+
+.requestFields {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.requestFields textarea {
+  display: block;
+  width: 100%;
+  min-height: 6.5rem;
+  resize: vertical;
+  border: 1px solid #435c71;
+  border-radius: .28rem;
+  padding: .54rem .72rem;
+  background: #070e17;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.formPanel form > button { margin-top: 1.05rem; }
+
+.competitions {
+  display: grid;
+  gap: .4rem;
+  min-width: 0;
+}
+
+.competitions legend {
+  margin-bottom: .35rem;
+  font-size: .86rem;
+  font-weight: 650;
+}
+
+.competitions legend span { color: var(--muted); font-weight: 400; }
+
+.checkOption {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  min-height: 2.6rem;
+  padding: .45rem .6rem;
+  border: 1px solid var(--outline);
+  border-radius: .25rem;
+  background: #070e17;
+  font-size: .9rem;
+}
+
+.checkOption:has(input:checked) { border-color: #60a9ac; }
+.checkOption:has(input:disabled) { color: var(--muted); }
+.checkOption input { flex: none; width: 1.1rem; height: 1.1rem; accent-color: var(--accent-secondary); }
+
+.confirmation {
+  display: grid;
+  justify-items: start;
+  gap: .6rem;
+}
+
+.confirmation > svg { color: var(--accent-secondary); }
+.confirmation > h2,
+.confirmation p { margin: 0; }
+.confirmation > a { margin-top: .45rem; }
+
+@media (max-width: 750px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: "deadline" "form" "verification";
+  }
+}

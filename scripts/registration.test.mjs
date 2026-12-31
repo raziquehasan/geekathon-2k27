@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { SignJWT } from "jose";
@@ -17,6 +20,7 @@ const port = process.env.GEEKATHON_TEST_PORT ?? "32197";
 const base = `http://127.0.0.1:${port}`;
 const adminEmail = "admin@example.test";
 const adminSecret = randomUUID();
+const cutoff = Date.parse("2027-01-06T00:00:00+05:30");
 const competitions = ["agentic-ai", "dsa-challenge", "english-speaking"];
 const storedEvents = ["agentic-ai", "dsa", "english-speaking"];
 const branches = [
@@ -96,20 +100,58 @@ test("unified registration on an isolated MongoDB replica set", { timeout: 120_0
     unique: true, partialFilterExpression: { collegeKey: { $type: "string" } },
   });
 
-  const server = spawn(process.execPath, [require.resolve("next/dist/bin/next"), "start", "--hostname", "127.0.0.1", "--port", port], {
-    env: { ...process.env, MONGODB_URI: uri, ADMIN_EMAIL: adminEmail, JWT_SECRET: adminSecret },
+  const clockDir = await mkdtemp(join(tmpdir(), "geekathon-registration-clock-"));
+  const clockFile = join(clockDir, "time");
+  const clockScript = join(clockDir, "clock.cjs");
+  await writeFile(clockFile, String(cutoff - 1));
+  await writeFile(clockScript, `
+    const fs = require("node:fs");
+    const clock = process.env.GEEKATHON_ISOLATED_TEST_CLOCK;
+    let time = Number(fs.readFileSync(clock, "utf8"));
+    setInterval(() => {
+      const value = Number(fs.readFileSync(clock, "utf8"));
+      if (value > 0) time = value;
+    }, 25).unref();
+    Date.now = () => time;
+  `);
+  const server = spawn(process.execPath, ["--require", clockScript, require.resolve("next/dist/bin/next"), "start", "--hostname", "127.0.0.1", "--port", port], {
+    env: { ...process.env, MONGODB_URI: uri, ADMIN_EMAIL: adminEmail, JWT_SECRET: adminSecret, GEEKATHON_ISOLATED_TEST_CLOCK: clockFile },
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true,
   });
-  t.after(() => server.kill());
+  t.after(async () => {
+    server.kill();
+    await rm(clockDir, { recursive: true, force: true });
+  });
   let logs = "";
   server.stdout.on("data", (data) => { logs += data; });
   server.stderr.on("data", (data) => { logs += data; });
   await waitForApp(server, () => logs);
   const token = await new SignJWT({}).setProtectedHeader({ alg: "HS256" })
-    .setSubject(adminEmail).setIssuer("geekathon-2k27").setAudience("geekathon-admin").setExpirationTime("5m")
+    .setSubject(adminEmail).setIssuer("geekathon-2k27").setAudience("geekathon-admin")
+    .setExpirationTime(Math.floor(Math.max(Date.now(), cutoff) / 1_000) + 300)
     .sign(new TextEncoder().encode(adminSecret));
   const headers = { Cookie: `geekathon_admin=${token}` };
+  async function admin(path, body, method = body === undefined ? "GET" : "PATCH", authorized = true) {
+    const response = await fetch(`${base}/api/admin/${path}`, {
+      method,
+      headers: { ...(authorized ? headers : {}), ...(body !== undefined && { "Content-Type": "application/json" }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: response.status, ...await response.json() };
+  }
+  const manage = (id, action) => admin(`student-management/${id}`, action);
+  const view = async (id) => (await admin(`student-management/${id}`)).data;
+  const participation = (events, extra = {}) => ({ kind: "participation", events, ...extra });
+  const requestChange = (registrationId, category, details = {}) => post("manage-registration", {
+    registrationId, category, message: "Please review this change with the organizer.", ...details,
+  });
+  async function latestRequest(registrationId, category) {
+    const queue = await admin("change-requests");
+    expectStatus(queue, 200);
+    return queue.data.find((row) => row.registrationId === registrationId && row.category === category && row.status === "pending");
+  }
+  const approve = (id, action, verified = true) => admin(`change-requests/${id}`, { decision: "applied", verified, action });
   assert.equal((await fetch(`${base}/api/admin/stats`, { headers })).status, 200, "The isolated app must accept the synthetic admin session before running registration tests.");
 
   for (const course of ["B.Tech", "Diploma"]) {
@@ -165,19 +207,22 @@ test("unified registration on an isolated MongoDB replica set", { timeout: 120_0
     expectStatus(await register(submission("legacy-retry", { batch: "2026" })), 409);
   });
 
-  await t.test("deduplicates across modes and concurrent requests and allows other events", async () => {
+  await t.test("deduplicates concurrent requests and routes existing students to organizer review", async () => {
     const [generated, manual] = await Promise.all([
       register(submission("race-generated", { competitions: ["dsa-challenge", "english-speaking"] })),
       register(submission("race-manual", { branch: "Electrical Engineering", rollNumberInput: { mode: "manual", rollNumber: "090 - 23" }, competitions: ["dsa-challenge", "english-speaking"] })),
     ]);
     assert.deepEqual([generated.status, manual.status].sort(), [201, 409]);
     const duplicate = generated.status === 409 ? generated : manual;
-    assert.match(duplicate.message, /Arey Arrey Array.*Itne Log\?/);
+    assert.match(duplicate.message, /Manage Registration/);
+    assert.doesNotMatch(duplicate.message, /Arey Arrey Array|Itne Log\?/);
     assert.equal(await students.countDocuments({ collegeKey: "macet", course: "B.Tech", rollNumberKey: "09023" }), 1);
     const ai = { mode: "create-team", teamName: "Remaining event" };
     expectStatus(await register(submission("remaining", { competitions: ["agentic-ai", "dsa-challenge"], agentic: ai })), 409);
     assert.equal(await teams.countDocuments({ teamName: ai.teamName }), 0);
-    expectStatus(await register(submission("remaining", { competitions: ["agentic-ai"], agentic: ai })), 201);
+    expectStatus(await register(submission("remaining", { competitions: ["agentic-ai"], agentic: ai })), 409);
+    const owner = await students.findOne({ collegeKey: "macet", course: "B.Tech", rollNumberKey: "09023" });
+    expectStatus(await manage(owner._id, participation(competitions, { team: ai })), 200);
   });
 
   await t.test("preserves historical students, roll spelling, registrations, and team membership", async () => {
@@ -188,9 +233,10 @@ test("unified registration on an isolated MongoDB replica set", { timeout: 120_0
     await registrations.insertOne({ student, event: "agentic-ai", team, registrationId: "GK27-HISTORICAL", status: "registered", createdAt: new Date() });
     const historical = { rollNumberInput: { mode: "generated", studentNumber: "91" } };
     expectStatus(await register(submission("historical-alias", { ...historical, course: "Diploma", competitions: ["agentic-ai"], agentic: { mode: "create-team", teamName: "Duplicate" } })), 409);
-    expectStatus(await register(submission("historical-new-event", historical)), 201);
+    expectStatus(await register(submission("historical-new-event", historical)), 409);
+    expectStatus(await manage(student, participation(["agentic-ai", "dsa-challenge"])), 200);
     assert.equal((await students.findOne({ _id: student })).rollNumber, "0 91/23");
-    assert.equal((await registrations.findOne({ event: "dsa", student })).rollNumber, "091/23");
+    assert.equal((await registrations.findOne({ event: "dsa", student })).rollNumber, "0 91/23");
     assert.equal((await teams.findOne({ _id: team })).teamCode, "LEGACY123");
 
     const known = new ObjectId();
@@ -345,5 +391,208 @@ test("unified registration on an isolated MongoDB replica set", { timeout: 120_0
     assert.equal(publicProblems[0].category, "Skill Issue?");
     assert.equal((await announcements.findOne({ _id: announcement.insertedId })).title, "Agentic AI Project Showcase update");
     assert.equal((await problems.findOne({ _id: problem.insertedId })).category, "Agentic AI Project Showcase");
+  });
+
+  const managementStudent = (email) => students.findOne({ email: `${email}@example.test` });
+  const activeEvents = (record) => record.participation.filter((row) => row.status === "registered").map((row) => row.event).sort();
+  let owner;
+  let reference;
+  let ownerTeam;
+  let member;
+
+  await t.test("submits opaque requests, rejects anonymous access and applies the verified student's third event once", async () => {
+    await settings.updateOne({ _id: "geekathon-2k27" }, { $set: { "events.english-speaking.registrationOpen": true } });
+    const created = await register(submission("management-owner", {
+      rollNumberInput: { mode: "generated", studentNumber: "93" }, competitions: ["dsa-challenge", "english-speaking"],
+    }));
+    expectStatus(created, 201);
+    owner = (await managementStudent("management-owner"))._id;
+    reference = created.data.registrations[0].registrationId;
+    const before = await registrations.find({ student: owner }).toArray();
+    const unknown = await requestChange("GK27-NO-RECORD", "participation", { requestedEvents: competitions });
+    const known = await requestChange(reference, "participation", { requestedEvents: competitions });
+    expectStatus(known, 202);
+    assert.deepEqual(known, unknown);
+    assert.deepEqual(known, { status: 202, success: true, data: null });
+    assert.deepEqual(await registrations.find({ student: owner }).toArray(), before);
+    const publicClock = (await (await fetch(`${base}/api/manage-registration?registrationId=${reference}`)).json()).data;
+    assert.deepEqual(publicClock, { serverNow: cutoff - 1, editingCutoff: cutoff, editingOpen: true });
+    expectStatus(await admin(`student-management/${owner}`, undefined, "GET", false), 401);
+    expectStatus(await admin(`student-management/${owner}`, participation([]), "PATCH", false), 401);
+    expectStatus(await admin("change-requests", undefined, "GET", false), 401);
+    const request = await latestRequest(reference, "participation");
+    expectStatus(await approve(request.id, participation(competitions), false), 400);
+    expectStatus(await approve(request.id, { ...participation(competitions), studentId: new ObjectId().toString() }), 400);
+    const action = participation(competitions, { team: { mode: "create-team", teamName: "Prototype Crew" } });
+    const concurrent = await Promise.all([approve(request.id, action), approve(request.id, action)]);
+    assert.deepEqual(concurrent.map((result) => result.status).sort(), [200, 409]);
+    assert.deepEqual(activeEvents(await view(owner)), [...competitions].sort());
+    ownerTeam = await teams.findOne({ teamName: "Prototype Crew" });
+    for (const original of before) assert.deepEqual(await registrations.findOne({ _id: original._id }), original);
+    assert.equal((await view(owner)).history.filter(({ action }) => action === "Verified registration request completed").length, 1);
+  });
+
+  await t.test("withdraws one or all events without deleting records and reactivates the same registration IDs", async () => {
+    const before = await registrations.find({ student: owner }).toArray();
+    const ids = before.map((row) => row._id.toString()).sort();
+    const one = participation(["agentic-ai", "english-speaking"], { confirmWithdrawal: true, expectedWithdrawals: ["dsa-challenge"] });
+    expectStatus(await requestChange(reference, "participation", { requestedEvents: one.events }), 202);
+    const request = await latestRequest(reference, "participation");
+    expectStatus(await approve(request.id, { ...one, confirmWithdrawal: false }), 400);
+    expectStatus(await approve(request.id, { ...one, expectedWithdrawals: ["english-speaking"] }), 409);
+    expectStatus(await approve(request.id, one), 200);
+    const dsa = before.find((row) => row.event === "dsa");
+    assert.equal((await registrations.findOne({ _id: dsa._id })).status, "cancelled");
+    assert.deepEqual(await registrations.findOne({ _id: before.find((row) => row.event === "english-speaking")._id }),
+      before.find((row) => row.event === "english-speaking"));
+
+    expectStatus(await requestChange(reference, "participation", { requestedEvents: [] }), 202);
+    const all = await latestRequest(reference, "participation");
+    expectStatus(await approve(all.id, participation([], { confirmWithdrawal: true, expectedWithdrawals: ["agentic-ai", "english-speaking"] })), 200);
+    assert.ok((await registrations.find({ student: owner }).toArray()).every((row) => row.status === "cancelled"));
+    assert.ok(await students.findOne({ _id: owner }));
+    const retired = await teams.findOne({ _id: ownerTeam._id });
+    assert.equal(retired.status, "cancelled");
+    assert.equal(retired.teamCode, ownerTeam.teamCode);
+    assert.deepEqual(retired.createdAt, ownerTeam.createdAt);
+    assert.deepEqual(retired.formerMembers, [owner]);
+    assert.equal((await registrations.findOne({ student: owner, event: "agentic-ai" })).team.toString(), ownerTeam._id.toString());
+    expectStatus(await requestChange(reference, "participation", { requestedEvents: competitions }), 202);
+    const rejoin = await latestRequest(reference, "participation");
+    expectStatus(await approve(rejoin.id, participation(competitions, { team: { mode: "create-team", teamName: "Second Prototype Crew" } })), 200);
+    const after = await registrations.find({ student: owner }).toArray();
+    assert.deepEqual(after.map((row) => row._id.toString()).sort(), ids);
+    for (const row of after) {
+      const original = before.find((entry) => entry._id.equals(row._id));
+      assert.equal(row.registrationId, original.registrationId);
+      assert.deepEqual(row.createdAt, original.createdAt);
+    }
+    ownerTeam = await teams.findOne({ teamName: "Second Prototype Crew" });
+  });
+
+  await t.test("shares reviewed personal changes across events and rejects another student's roll number", async () => {
+    const { id, rollNumber, ...profile } = (await view(owner)).profile;
+    assert.equal(id, String(owner));
+    assert.equal(rollNumber, "093/23");
+    const update = {
+      kind: "profile",
+      profile: { ...profile, fullName: "Updated Participant", phone: "9876543210", semester: "2", rollNumberInput: { mode: "generated", studentNumber: "94" } },
+    };
+    expectStatus(await requestChange(reference, "profile"), 202);
+    const request = await latestRequest(reference, "profile");
+    expectStatus(await approve(request.id, { ...update, profile: { ...update.profile, rollNumberInput: { mode: "generated", studentNumber: "90" } } }), 409);
+    assert.equal((await view(owner)).profile.rollNumber, "093/23");
+    expectStatus(await approve(request.id, update), 200);
+    const active = (await admin("registrations?q=9876543210&status=registered")).data;
+    assert.equal(active.length, 3);
+    assert.ok(active.every(({ student }) => student.fullName === update.profile.fullName && student.rollNumber === "094/23" && student.semester === "2"));
+    const audit = await db.collection("registrationaudits").findOne({ student: owner, action: "Student details updated" });
+    assert.ok(audit.fields.includes("rollNumber"));
+    assert.ok(!JSON.stringify(audit).includes("9876543210"));
+  });
+
+  await t.test("enforces team authority, consent and leadership transfer and safely switches active teams", async () => {
+    const created = await register(submission("management-member", {
+      rollNumberInput: { mode: "generated", studentNumber: "95" }, competitions: ["dsa-challenge"],
+    }));
+    expectStatus(created, 201);
+    member = (await managementStudent("management-member"))._id;
+    const add = { kind: "add-member", memberId: member.toString(), consentConfirmed: true };
+    expectStatus(await manage(owner, { ...add, consentConfirmed: false }), 400);
+    expectStatus(await requestChange(reference, "team"), 202);
+    const invite = await latestRequest(reference, "team");
+    expectStatus(await approve(invite.id, add), 200);
+    assert.equal((await view(owner)).team.members.length, 2);
+    assert.equal((await view(member)).team.code, ownerTeam.teamCode);
+    const memberReference = created.data.registrations[0].registrationId;
+    expectStatus(await requestChange(memberReference, "team"), 202);
+    const unauthorized = await latestRequest(memberReference, "team");
+    expectStatus(await approve(unauthorized.id, { kind: "rename-team", teamName: "Unauthorized rename" }), 403);
+    assert.equal((await view(owner)).team.name, ownerTeam.teamName);
+    expectStatus(await manage(member, { kind: "rename-team", teamName: "Official Geeky MACET" }), 400);
+    expectStatus(await manage(member, { kind: "rename-team", teamName: "Admin approved rename" }), 200);
+    expectStatus(await requestChange(reference, "team"), 202);
+    const rename = await latestRequest(reference, "team");
+    expectStatus(await approve(rename.id, { kind: "rename-team", teamName: "Leader approved rename" }), 200);
+    assert.equal((await view(owner)).team.code, ownerTeam.teamCode);
+    expectStatus(await manage(owner, participation(["dsa-challenge", "english-speaking"], { confirmWithdrawal: true, expectedWithdrawals: ["agentic-ai"] })), 409);
+    expectStatus(await manage(owner, { kind: "transfer-leadership", memberId: String(member) }), 200);
+    const joined = await register(submission("management-second-team", {
+      rollNumberInput: { mode: "generated", studentNumber: "96" }, competitions: ["agentic-ai"],
+      agentic: { mode: "create-team", teamName: "External Prototypes" },
+    }));
+    expectStatus(joined, 201);
+    const competingCode = joined.data.team.teamCode;
+    expectStatus(await manage(owner, participation(competitions, { team: { mode: "join-team", teamCode: competingCode } })), 200);
+    assert.equal((await view(owner)).team.code, competingCode);
+    assert.equal((await teams.findOne({ _id: ownerTeam._id })).members.length, 1);
+    assert.equal(await teams.countDocuments({ members: owner, status: "active" }), 1);
+    const newLeader = (await managementStudent("management-second-team"))._id;
+    expectStatus(await manage(newLeader, { kind: "remove-member", memberId: String(owner), confirm: true }), 200);
+    const after = await view(owner);
+    assert.equal(after.team, null);
+    assert.deepEqual(activeEvents(after), ["dsa-challenge", "english-speaking"]);
+  });
+
+  await t.test("serializes concurrent additions to a team and keeps the legacy withdrawal route non-destructive", async () => {
+    const team = await teams.findOne({ teamName: "External Prototypes" });
+    const entrants = await Promise.all(Array.from({ length: 6 }, async (_, index) => {
+      const name = `managed-capacity-${index}`;
+      expectStatus(await register(submission(name, {
+        college: "Local Test Institute", rollNumberInput: { mode: "manual", rollNumber: `QA-${index}` },
+      })), 201);
+      return (await managementStudent(name))._id;
+    }));
+    const attempts = await Promise.all(entrants.map((id) => manage(id, participation(["dsa-challenge", "agentic-ai"], {
+      team: { mode: "join-team", teamCode: team.teamCode },
+    }))));
+    assert.equal(attempts.filter((result) => result.status === 200).length, 5);
+    assert.equal(attempts.filter((result) => result.status === 409 && /six members/i.test(result.message)).length, 1);
+    assert.equal((await teams.findOne({ _id: team._id })).members.length, 6);
+    const leader = await registrations.findOne({ student: team.leader, event: "agentic-ai" });
+    expectStatus(await admin(`registrations/${leader._id}`, undefined, "DELETE"), 409);
+    const activeMember = await registrations.findOne({ student: { $in: entrants }, event: "agentic-ai" });
+    expectStatus(await admin(`registrations/${activeMember._id}`, undefined, "DELETE"), 200);
+    assert.equal((await registrations.findOne({ _id: activeMember._id })).status, "cancelled");
+    assert.equal((await registrations.findOne({ _id: activeMember._id })).registrationId, activeMember.registrationId);
+    assert.ok(await students.findOne({ _id: activeMember.student }));
+    assert.equal((await teams.findOne({ _id: team._id })).members.length, 5);
+  });
+
+  await t.test("applies the midnight IST cutoff server-side while keeping new registrations and historical records available", async () => {
+    expectStatus(await requestChange(reference, "participation", { requestedEvents: [] }), 202);
+    const pending = await latestRequest(reference, "participation");
+    const prior = (await view(owner)).participation;
+    await writeFile(clockFile, String(cutoff));
+    await delay(150);
+    const clock = (await (await fetch(`${base}/api/manage-registration`)).json()).data;
+    assert.deepEqual(clock, { serverNow: cutoff, editingCutoff: cutoff, editingOpen: false });
+    expectStatus(await requestChange(reference, "profile"), 409);
+    assert.deepEqual((await view(owner)).participation, prior);
+    expectStatus(await approve(pending.id, participation([], {
+      confirmWithdrawal: true, expectedWithdrawals: ["dsa-challenge", "english-speaking"],
+    })), 200);
+    assert.ok((await view(owner)).participation.every((row) => row.status === "cancelled"));
+    expectStatus(await requestChange(reference, "review"), 202);
+    expectStatus(await approve((await latestRequest(reference, "review")).id), 200);
+    const newRegistration = await register(submission("new-after-editing-cutoff", {
+      rollNumberInput: { mode: "generated", studentNumber: "97" },
+    }));
+    expectStatus(newRegistration, 201);
+    const exportCsv = await (await fetch(`${base}/api/admin/registrations/export?status=cancelled`, { headers })).text();
+    assert.match(exportCsv, /"Withdrawn"/);
+    assert.doesNotMatch(exportCsv, /"Active"/);
+    const stats = (await admin("stats")).data;
+    assert.equal(stats.totalRegistrations, await registrations.countDocuments({ status: { $ne: "cancelled" } }));
+    assert.equal(stats.withdrawnRegistrations, await registrations.countDocuments({ status: "cancelled" }));
+    assert.equal(stats.cancelledTeams, await teams.countDocuments({ status: "cancelled" }));
+    for (let index = 0; index < 13; index += 1) {
+      const response = await fetch(`${base}/api/manage-registration`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Forwarded-For": "203.0.113.8" },
+        body: JSON.stringify({ registrationId: "GK27-NO-RECORD", category: "review", message: "Please review my registration." }),
+      });
+      assert.equal(response.status, index < 12 ? 202 : 429);
+    }
   });
 });

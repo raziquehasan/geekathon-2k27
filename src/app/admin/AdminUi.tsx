@@ -48,14 +48,20 @@ export function Modal({ title, onClose, children, busy = false }: {
 export function DeleteDialog({ title, children, onClose, onDelete }: {
   title: string; children: ReactNode; onClose: () => void; onDelete: () => Promise<void>;
 }) {
+  return <ConfirmDialog title={title} action="Delete" busyLabel="Deleting…" onClose={onClose} onConfirm={onDelete}>{children}</ConfirmDialog>;
+}
+
+export function ConfirmDialog({ title, action, busyLabel = "Applying…", children, onClose, onConfirm }: {
+  title: string; action: string; busyLabel?: string; children: ReactNode; onClose: () => void; onConfirm: () => Promise<void>;
+}) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function remove() {
+  async function confirm() {
     setBusy(true);
     setError("");
     try {
-      await onDelete();
+      await onConfirm();
     } catch (reason) {
       setError(errorMessage(reason));
       setBusy(false);
@@ -68,7 +74,7 @@ export function DeleteDialog({ title, children, onClose, onDelete }: {
       {error && <p className={styles.errorText} role="alert">{error}</p>}
       <div className={styles.actions}>
         <button type="button" className={styles.secondary} onClick={onClose} disabled={busy}>Cancel</button>
-        <button type="button" className={styles.danger} onClick={remove} disabled={busy}>{busy ? "Deleting…" : "Delete"}</button>
+        <button type="button" className={styles.danger} onClick={confirm} disabled={busy}>{busy ? busyLabel : action}</button>
       </div>
     </Modal>
   );
