@@ -1,11 +1,11 @@
 import { Suspense } from "react";
-import type { Metadata } from "next";
 import EventDetails, { EventIntro } from "@/app/components/EventDetails";
 import { LoadingPanel } from "@/app/components/PublicStates";
 import { events } from "@/lib/events";
+import { eventMetadata } from "@/lib/event-metadata";
 
 const slug = "dsa-challenge";
-export const metadata: Metadata = { title: events[slug].title, description: events[slug].description };
+export const generateMetadata = eventMetadata(events[slug].title, events[slug].description, `/events/${slug}`);
 
 export default function EventPage() {
   return (

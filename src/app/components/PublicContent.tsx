@@ -1,10 +1,10 @@
 import { cache } from "react";
 import { defaultSettings } from "@/lib/events";
-import { getEventSettings } from "@/lib/public-data";
+import { getPublicEventSettings } from "@/lib/public-data";
 
 export const readPublicSettings = cache(async () => {
   try {
-    return { settings: await getEventSettings(), available: true };
+    return { settings: await getPublicEventSettings(), available: true };
   } catch {
     return { settings: defaultSettings, available: false };
   }

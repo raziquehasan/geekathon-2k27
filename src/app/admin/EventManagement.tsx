@@ -2,7 +2,8 @@
 
 import { Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { events, eventSlugs, type CompetitionSettings, type EventSlug, type SiteSettings } from "@/lib/events";
+import { eventDateParts, isEventDate } from "@/lib/event-dates";
+import { events, eventSlugs, showcasePrizeTitles, type CompetitionSettings, type EventSlug, type ShowcaseSettings, type SiteSettings } from "@/lib/events";
 import {
   adminRequest, errorMessage, useAdminData, type ContentItem,
 } from "./admin-data";
@@ -165,8 +166,6 @@ export function ContentManagement({ resource, notify }: { resource: Resource; no
 }
 
 const competitionFields = [
-  { key: "dates", label: "Competition dates", multiline: false },
-  { key: "timing", label: "Timing", multiline: false },
   { key: "venue", label: "Venue", multiline: false },
   { key: "duration", label: "Duration", multiline: false },
   { key: "rules", label: "Rules", multiline: true },
@@ -174,12 +173,90 @@ const competitionFields = [
   { key: "prizes", label: "Prize information", multiline: true },
 ] as const;
 
+function ShowcaseEditor({ value, busy, onChange }: {
+  value: ShowcaseSettings;
+  busy: boolean;
+  onChange: (value: ShowcaseSettings) => void;
+}) {
+  const total = value.criteria.reduce((sum, { weight }) => sum + weight, 0);
+
+  function updateCriterion(index: number, patch: Partial<ShowcaseSettings["criteria"][number]>) {
+    onChange({ ...value, criteria: value.criteria.map((criterion, position) =>
+      position === index ? { ...criterion, ...patch } : criterion) });
+  }
+
+  return (
+    <section className={`${styles.panel} ${styles.settingsPanel}`} aria-labelledby="showcase-settings-title">
+      <h2 id="showcase-settings-title">Project Showcase proposal</h2>
+      <label className={styles.field}>
+        <span>Project themes, one per line</span>
+        <textarea rows={8} value={value.themes.join("\n")} onChange={(event) =>
+          onChange({ ...value, themes: event.target.value.split("\n") })} disabled={busy} required />
+      </label>
+      <label className={styles.checkField}>
+        <input type="checkbox" checked={value.themesConfirmed} onChange={(event) =>
+          onChange({ ...value, themesConfirmed: event.target.checked })} disabled={busy} />
+        <span>Mark project themes as confirmed</span>
+      </label>
+      <h3>Judging criteria</h3>
+      {value.criteria.map(({ name, weight }, index) => (
+        <div key={index} className={styles.formGrid}>
+          <label className={styles.field}>
+            <span>Criterion {index + 1}</span>
+            <input value={name} maxLength={120} required onChange={(event) => updateCriterion(index, { name: event.target.value })} disabled={busy} />
+          </label>
+          <label className={styles.field}>
+            <span>Weight (%)</span>
+            <input type="number" min={1} max={100} value={weight || ""} required onChange={(event) =>
+              updateCriterion(index, { weight: Number(event.target.value) })} disabled={busy} />
+          </label>
+          <div>
+            <button type="button" className={styles.secondary} aria-label={`Remove criterion ${index + 1}`}
+              disabled={busy || value.criteria.length === 1}
+              onClick={() => onChange({ ...value, criteria: value.criteria.filter((_, position) => position !== index) })}>Remove</button>
+          </div>
+        </div>
+      ))}
+      <div className={styles.actions}>
+        <button type="button" className={styles.secondary} disabled={busy || value.criteria.length >= 20}
+          onClick={() => onChange({ ...value, criteria: [...value.criteria, { name: "", weight: 0 }] })}>
+          <Plus size={16} aria-hidden="true" /> Add criterion
+        </button>
+        <output aria-live="polite">Total weight {total}% / 100%</output>
+      </div>
+      <label className={styles.checkField}>
+        <input type="checkbox" checked={value.criteriaConfirmed} onChange={(event) =>
+          onChange({ ...value, criteriaConfirmed: event.target.checked })} disabled={busy} />
+        <span>Mark judging criteria as confirmed</span>
+      </label>
+      <h3>Prize descriptions</h3>
+      <div className={styles.formGrid}>
+        {showcasePrizeTitles.map((title, index) => (
+          <label key={title} className={styles.field}>
+            <span>{title}</span>
+            <textarea rows={2} maxLength={500} value={value.prizeDescriptions[index]} disabled={busy} onChange={(event) =>
+              onChange({ ...value, prizeDescriptions: value.prizeDescriptions.map((description, position) =>
+                position === index ? event.target.value : description) })} />
+          </label>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function SettingsForm({ initial, notify }: { initial: SiteSettings; notify: (message: string) => void }) {
   const [values, setValues] = useState(initial);
   const [eventSlug, setEventSlug] = useState<EventSlug>("agentic-ai");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const competition = values.events[eventSlug];
+  const competitionDates = values.eventDates.filter(isEventDate);
+
+  function updateDate(index: number, value: string) {
+    const eventDates: [string, string] = [...values.eventDates];
+    eventDates[index] = value;
+    setValues({ ...values, eventDates });
+  }
 
   function updateCompetition(patch: Partial<CompetitionSettings>) {
     setValues((previous) => ({
@@ -197,7 +274,8 @@ function SettingsForm({ initial, notify }: { initial: SiteSettings; notify: (mes
     setError("");
     notify("");
     try {
-      const saved = await adminRequest<SiteSettings>("settings", { method: "PUT", body: JSON.stringify(values) });
+      const showcase = { ...values.showcase, themes: values.showcase.themes.map((theme) => theme.trim()).filter(Boolean) };
+      const saved = await adminRequest<SiteSettings>("settings", { method: "PUT", body: JSON.stringify({ ...values, showcase }) });
       if (saved) setValues(saved);
       notify("Event settings saved.");
     } catch (reason) {
@@ -212,18 +290,30 @@ function SettingsForm({ initial, notify }: { initial: SiteSettings; notify: (mes
       <section className={`${styles.panel} ${styles.settingsPanel}`} aria-labelledby="festival-settings-title">
         <h2 id="festival-settings-title">Festival schedule</h2>
         <div className={styles.formGrid}>
+          {values.eventDates.map((date, index) => (
+            <label className={styles.field} key={index}>
+              <span>Official date {index + 1}</span>
+              <input type="date" value={date} required onChange={(event) => updateDate(index, event.target.value)} disabled={busy} />
+            </label>
+          ))}
           <label className={styles.field}>
-            <span>Event dates</span>
-            <input value={values.dates} required onChange={(event) => setValues({ ...values, dates: event.target.value })} disabled={busy} />
+            <span>Festival venue</span>
+            <input value={values.venue} required onChange={(event) => setValues({ ...values, venue: event.target.value })} disabled={busy} />
           </label>
-          <label className={styles.checkField}>
-            <input type="checkbox" checked={values.datesConfirmed} onChange={(event) => setValues({ ...values, datesConfirmed: event.target.checked })} disabled={busy} />
-            <span>Dates are officially confirmed</span>
+          <label className={styles.field}>
+            <span>Registration deadline (IST)</span>
+            <input type="datetime-local" value={values.registrationDeadline} onChange={(event) =>
+              setValues({ ...values, registrationDeadline: event.target.value })} disabled={busy} />
           </label>
         </div>
         <label className={styles.field}>
-          <span>Public schedule</span>
+          <span>Schedule notes, one item per line</span>
           <textarea rows={4} value={values.schedule} onChange={(event) => setValues({ ...values, schedule: event.target.value })} disabled={busy} />
+        </label>
+        <label className={styles.checkField}>
+          <input type="checkbox" checked={values.schedulePublished} onChange={(event) =>
+            setValues({ ...values, schedulePublished: event.target.checked })} disabled={busy} />
+          <span>Publish competition dates, timings and schedule notes</span>
         </label>
       </section>
       <section className={`${styles.panel} ${styles.settingsPanel}`} aria-labelledby="competition-settings-title">
@@ -239,7 +329,27 @@ function SettingsForm({ initial, notify }: { initial: SiteSettings; notify: (mes
           <span>Open registration for {events[eventSlug].title}</span>
         </label>
         <div className={styles.formGrid}>
-          {competitionFields.map(({ key, label, multiline }) => (
+          <label className={styles.field}>
+            <span>Competition date</span>
+            <select value={competition.date} onChange={(event) => updateCompetition({ date: event.target.value })} disabled={busy}>
+              <option value="">Awaiting assignment</option>
+              {competition.date && !competitionDates.includes(competition.date) && (
+                <option value={competition.date}>{competition.date} (reassign to an official date)</option>
+              )}
+              {[...new Set(competitionDates)].map((date) => <option key={date} value={date}>{eventDateParts(date).long}</option>)}
+            </select>
+          </label>
+          <label className={styles.field}>
+            <span>Start time (IST)</span>
+            <input type="time" value={competition.startTime} onChange={(event) =>
+              updateCompetition({ startTime: event.target.value })} disabled={busy} />
+          </label>
+          <label className={styles.field}>
+            <span>End time (IST)</span>
+            <input type="time" value={competition.endTime} onChange={(event) =>
+              updateCompetition({ endTime: event.target.value })} disabled={busy} />
+          </label>
+          {competitionFields.filter(({ key }) => eventSlug !== "agentic-ai" || key !== "judgingCriteria").map(({ key, label, multiline }) => (
             <label className={`${styles.field} ${multiline ? styles.fullWidth : ""}`} key={key}>
               <span>{label}</span>
               {multiline ? (
@@ -250,7 +360,21 @@ function SettingsForm({ initial, notify }: { initial: SiteSettings; notify: (mes
             </label>
           ))}
         </div>
+        {(competition.dates || competition.timing) && (
+          <details>
+            <summary>Previously entered schedule text</summary>
+            <div className={styles.formGrid}>
+              <label className={styles.field}><span>Previous dates</span>
+                <input value={competition.dates} onChange={(event) => updateCompetition({ dates: event.target.value })} disabled={busy} />
+              </label>
+              <label className={styles.field}><span>Previous timing</span>
+                <input value={competition.timing} onChange={(event) => updateCompetition({ timing: event.target.value })} disabled={busy} />
+              </label>
+            </div>
+          </details>
+        )}
       </section>
+      <ShowcaseEditor value={values.showcase} busy={busy} onChange={(showcase) => setValues({ ...values, showcase })} />
       {error && <p className={styles.errorText} role="alert">{error}</p>}
       <div className={styles.actions}><button type="submit" className={styles.primary} disabled={busy}>{busy ? "Saving…" : "Save event settings"}</button></div>
     </form>

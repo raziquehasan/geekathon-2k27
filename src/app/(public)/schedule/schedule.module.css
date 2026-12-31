@@ -1,0 +1,292 @@
+.intro {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding-block: clamp(2.8rem, 7vw, 5.7rem) clamp(2.25rem, 5vw, 4.2rem);
+  border-bottom: 1px solid #254655;
+  background:
+    radial-gradient(ellipse at 80% 16%, #21413a80, transparent 54%),
+    radial-gradient(ellipse at 21% 5%, #1c406a86, transparent 67%),
+    #080f19;
+}
+
+.intro::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-image: linear-gradient(#7ebaff1a 1px, transparent 1px), linear-gradient(90deg, #7ebaff1a 1px, transparent 1px);
+  background-size: 3.25rem 3.25rem;
+  mask-image: radial-gradient(ellipse at 71% 20%, #000, transparent 77%);
+  content: "";
+}
+
+.introFacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem 1.1rem;
+  margin-top: 1.15rem;
+  padding: 0;
+  list-style: none;
+}
+
+.introFacts li,
+.venue,
+.dayStatus,
+.slotFacts li {
+  display: flex;
+  align-items: baseline;
+  gap: .45rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.introFacts li {
+  padding: .51rem .73rem;
+  border: 1px solid #385a6e;
+  border-radius: .32rem;
+  background: #111e2db5;
+  color: #e1edf6;
+  font-size: .9rem;
+  font-weight: 645;
+}
+
+.introFacts svg,
+.venue svg,
+.dayStatus svg,
+.slotFacts svg {
+  flex: none;
+  align-self: center;
+}
+
+.introFacts svg { color: #79f2ec; }
+
+.days {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(.95rem, 3vw, 2rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.days::before {
+  position: absolute;
+  top: 1.03rem;
+  right: 0;
+  left: 1rem;
+  height: 1px;
+  background: linear-gradient(90deg, #3e9caf, #458570 52%, transparent);
+  content: "";
+}
+
+.day {
+  --day-accent: #99edff;
+  --day-border: #408597;
+  --day-fill: #112f41;
+  position: relative;
+  display: grid;
+  min-width: 0;
+  grid-template-rows: auto 1fr;
+  gap: .68rem;
+}
+
+.day[data-tone="emerald"] {
+  --day-accent: #a2ffdc;
+  --day-border: #438579;
+  --day-fill: #123333;
+}
+
+.dayMarker {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 2.1rem;
+  align-items: center;
+  gap: .5rem;
+  padding: .42rem .63rem;
+  border: 1px solid var(--day-border);
+  border-radius: .3rem;
+  background: #111d27;
+  color: var(--day-accent);
+  font: 650 .74rem/1.2 var(--mono);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+
+.dayCard {
+  padding: clamp(.95rem, 2.55vw, 1.65rem);
+  border: 1px solid #2c4857;
+  border-top-color: var(--day-border);
+  border-radius: .53rem;
+  background: linear-gradient(130deg, var(--day-fill), #0c1623 67%);
+  box-shadow: inset 0 1px #effdff11, 0 .75rem 1.5rem #01040a4a;
+}
+
+.dayHeader {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(.65rem, 2vw, 1.1rem);
+}
+
+.dayNumber {
+  display: grid;
+  width: clamp(3.3rem, 7vw, 4.6rem);
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid var(--day-border);
+  border-radius: .32rem;
+  background: linear-gradient(170deg, var(--day-fill), #091723);
+  color: var(--day-accent);
+  font: 740 clamp(1.65rem, 3.65vw, 2.5rem)/1 var(--display);
+  letter-spacing: -.055em;
+  text-shadow: 0 0 17px color-mix(in srgb, var(--day-accent) 46%, transparent);
+}
+
+.dayHeader h2 {
+  font-size: clamp(1.02rem, 2.45vw, 1.62rem);
+  line-height: 1.24;
+}
+
+.venue {
+  margin-top: .36rem;
+  color: #c5d9e5;
+  font-size: .86rem;
+  line-height: 1.45;
+}
+
+.venue svg { color: var(--day-accent); }
+
+.dayStatus {
+  width: fit-content;
+  margin-top: 1rem;
+  padding: .3rem .54rem;
+  border: 1px solid #365f5b;
+  border-radius: .25rem;
+  background: #112a28;
+  color: #b4f4db;
+  font-size: .76rem;
+  font-weight: 660;
+}
+
+.dayPending {
+  margin-top: .8rem;
+  padding-top: .8rem;
+  border-top: 1px solid #324951;
+  color: #c0d0dc;
+  font-size: .9rem;
+}
+
+.competitions,
+.notes { margin-top: clamp(2.25rem, 6vw, 4.5rem); }
+
+.competitions h2,
+.notes h2 { font-size: clamp(1.35rem, 3.3vw, 2.3rem); }
+
+.competitions > p,
+.notes > p {
+  margin-top: .62rem;
+  color: #b5c7d4;
+  line-height: 1.55;
+}
+
+.competitionGrid,
+.daySlots {
+  display: grid;
+  gap: .72rem;
+  margin: .9rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.competitionGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.competitionSlot {
+  --slot-accent: #9ee9ff;
+  display: grid;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: .72rem;
+  padding: .87rem;
+  border: 1px solid #36525f;
+  border-radius: .36rem;
+  background: #0c1722;
+}
+
+.competitionSlot[data-tone="emerald"] { --slot-accent: #a2f7de; }
+.competitionSlot[data-tone="violet"] { --slot-accent: #d4baff; }
+
+.competitionIcon {
+  display: grid;
+  width: 2.25rem;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--slot-accent) 45%, #192332);
+  border-radius: .25rem;
+  background: color-mix(in srgb, var(--slot-accent) 12%, #101b2b);
+  color: var(--slot-accent);
+}
+
+.competitionSlot h3 {
+  color: #e8f3fb;
+  font-size: clamp(.95rem, 1.65vw, 1.08rem);
+  font-weight: 690;
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+}
+
+.competitionSlot h3 svg {
+  display: inline;
+  margin-inline-start: .27rem;
+  color: var(--slot-accent);
+  vertical-align: -.12em;
+}
+
+.competitionSlot h3 a:hover {
+  color: var(--slot-accent);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.slotFacts {
+  display: grid;
+  gap: .3rem;
+  margin-top: .5rem;
+  color: #b8ccda;
+  font-size: .81rem;
+  line-height: 1.38;
+}
+
+.slotFacts svg { color: var(--slot-accent); }
+
+.notes {
+  padding: clamp(.95rem, 3vw, 1.65rem);
+  border: 1px solid #344555;
+  border-left-color: #af9bda;
+  border-radius: .36rem;
+  background: #141a2a;
+}
+
+@media (max-width: 720px) {
+  .competitionGrid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 620px) {
+  .days {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .85rem;
+    padding-left: .5rem;
+  }
+
+  .days::before {
+    top: 1rem;
+    right: auto;
+    bottom: 0;
+    left: 0;
+    width: 1px;
+    height: auto;
+    background: linear-gradient(#3e9caf, #458570 52%, transparent);
+  }
+}

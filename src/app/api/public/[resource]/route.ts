@@ -1,8 +1,8 @@
 import { ApiError, apiSuccess, respond } from "@/lib/http";
-import { getEventSettings, getPublishedAnnouncements, getPublishedProblemStatements, getVisibleCoreTeamMembers } from "@/lib/public-data";
+import { getPublicEventSettings, getPublishedAnnouncements, getPublishedProblemStatements, getVisibleCoreTeamMembers } from "@/lib/public-data";
 
 const resources = {
-  settings: getEventSettings,
+  settings: getPublicEventSettings,
   announcements: getPublishedAnnouncements,
   "problem-statements": getPublishedProblemStatements,
   "core-team": getVisibleCoreTeamMembers,

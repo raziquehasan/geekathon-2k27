@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, FileText } from "lucide-react";
 import { PageIntro } from "@/app/components/EventPresentation";
@@ -7,11 +6,9 @@ import { LoadingPanel } from "@/app/components/PublicStates";
 import { PublishedDate } from "@/app/components/PublishedDate";
 import styles from "@/app/components/publicUpdates.module.css";
 import { getPublishedProblemStatements } from "@/lib/public-data";
+import { eventMetadata } from "@/lib/event-metadata";
 
-export const metadata: Metadata = {
-  title: "Problem Statements",
-  description: "Browse official Agentic AI Project Showcase problem statements from Geeky MACET as they are published.",
-};
+export const generateMetadata = eventMetadata("Problem Statements", "Browse published Project Showcase briefs from Geeky MACET.", "/problem-statements");
 
 async function Statements() {
   const statements = await getPublishedProblemStatements().catch(() => null);

@@ -1,13 +1,23 @@
-import type { Metadata } from "next";
+import { Suspense } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, ExternalLink, MapPin } from "lucide-react";
 import { PageIntro } from "@/app/components/EventPresentation";
+import { readPublicSettings } from "@/app/components/PublicContent";
+import { formatEventDates } from "@/lib/event-dates";
+import { eventMetadata } from "@/lib/event-metadata";
+import { defaultSettings, type SiteSettings } from "@/lib/events";
 
-export const metadata: Metadata = {
-  title: "About",
-  description: "Learn about Geekathon 2K27, its organizer Geeky MACET, and the host college in Patna.",
-};
+export const generateMetadata = eventMetadata("About", "Meet Geeky MACET and learn what students will do at Geekathon 2K27.", "/about");
+
+function EventDates({ settings }: { settings: SiteSettings }) {
+  return <p>Geekathon 2K27 takes place on <strong>{formatEventDates(settings.eventDates)}</strong> at {settings.venue}.</p>;
+}
+
+async function LiveEventDates() {
+  const { settings } = await readPublicSettings();
+  return <EventDates settings={settings} />;
+}
 
 export default function AboutPage() {
   return (
@@ -17,8 +27,12 @@ export default function AboutPage() {
       <div className="shell-width page-gutter about-layout">
         <div className="about-copy">
           <section>
+            <h2>Confirmed dates and venue</h2>
+            <Suspense fallback={<EventDates settings={defaultSettings} />}><LiveEventDates /></Suspense>
+          </section>
+          <section>
             <h2>What you’ll do</h2>
-            <p>The Agentic AI Project Showcase focuses on building and demonstrating a working prototype. The DSA Coding Challenge tests how students reason through programming problems. The Public Speaking Competition focuses on clarity, confidence, and presentation.</p>
+            <p>At the Agentic AI Project Showcase, demonstrate a working prototype for a real-world problem. AI is optional. The DSA Coding Challenge tests how students reason through programming problems. The Public Speaking Competition focuses on clarity, confidence, and presentation.</p>
           </section>
           <section>
             <h2>Meet Geeky MACET</h2>

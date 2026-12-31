@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isEventDate, isEventTime } from "./event-dates";
 import { isGitHubUrl, isLinkedInUrl, isPhotoUrl } from "./core-team";
 import { eventSlugs } from "./events";
 import { generateRollNumber, registrationOptions, rollNumberPrefix, semestersByCourse, semestersForCourse } from "./registration-options";
@@ -92,6 +93,9 @@ const competitionSettingsSchema = z.object({
   registrationOpen: z.boolean(),
   dates: z.string().trim().max(100),
   timing: z.string().trim().max(160),
+  date: z.string().refine((value) => value === "" || isEventDate(value), "Enter a valid competition date."),
+  startTime: z.string().refine((value) => value === "" || isEventTime(value), "Enter a valid start time."),
+  endTime: z.string().refine((value) => value === "" || isEventTime(value), "Enter a valid end time."),
   venue: required(160),
   rules: z.string().trim().max(6000),
   duration: z.string().trim().max(160),
@@ -99,11 +103,51 @@ const competitionSettingsSchema = z.object({
   prizes: z.string().trim().max(3000),
 });
 
+const showcaseSettingsSchema = z.object({
+  themes: z.array(required(120)).min(1).max(30),
+  themesConfirmed: z.boolean(),
+  criteria: z.array(z.object({ name: required(120), weight: z.number().int().min(1).max(100) })).min(1).max(20),
+  criteriaConfirmed: z.boolean(),
+  prizeDescriptions: z.array(z.string().trim().max(500)).length(4),
+}).superRefine((showcase, ctx) => {
+  if (showcase.criteria.reduce((total, { weight }) => total + weight, 0) !== 100) {
+    ctx.addIssue({ code: "custom", path: ["criteria"], message: "Judging weights must total 100%." });
+  }
+  const unique = (labels: string[]) => new Set(labels.map((label) => label.toLowerCase())).size === labels.length;
+  if (!unique(showcase.themes)) ctx.addIssue({ code: "custom", path: ["themes"], message: "Use distinct project theme names." });
+  if (!unique(showcase.criteria.map(({ name }) => name))) {
+    ctx.addIssue({ code: "custom", path: ["criteria"], message: "Use distinct judging criterion names." });
+  }
+});
+
+const officialDate = z.string().refine(isEventDate, "Enter a valid official event date.");
+const registrationDeadline = z.string().refine((value) => {
+  if (!value) return true;
+  const [date, time] = value.split("T");
+  return value.length === 16 && isEventDate(date) && isEventTime(time ?? "");
+}, "Enter a valid registration deadline in IST.");
+
 export const siteSettingsSchema = z.object({
-  dates: required(100),
-  datesConfirmed: z.boolean(),
+  eventDates: z.tuple([officialDate, officialDate]),
+  venue: required(160),
   schedule: z.string().trim().max(8000),
+  schedulePublished: z.boolean(),
+  registrationDeadline,
+  showcase: showcaseSettingsSchema,
   events: z.record(z.enum(eventSlugs), competitionSettingsSchema),
+}).superRefine(({ eventDates, events }, ctx) => {
+  if (eventDates[0] >= eventDates[1]) {
+    ctx.addIssue({ code: "custom", path: ["eventDates"], message: "The second event date must be after the first." });
+  }
+  for (const slug of eventSlugs) {
+    const { date, startTime, endTime } = events[slug];
+    if ((date || startTime || endTime) && !eventDates.includes(date)) {
+      ctx.addIssue({ code: "custom", path: ["events", slug, "date"], message: "Assign the competition to an official event date before setting times." });
+    }
+    if (startTime && endTime && startTime >= endTime) {
+      ctx.addIssue({ code: "custom", path: ["events", slug, "endTime"], message: "Competition end time must be after its start time." });
+    }
+  }
 });
 
 export const problemSchema = z.object({

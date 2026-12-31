@@ -1,34 +1,40 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight, Megaphone } from "lucide-react";
 import { PageIntro } from "@/app/components/EventPresentation";
 import { LoadingPanel } from "@/app/components/PublicStates";
 import { PublishedDate } from "@/app/components/PublishedDate";
+import { readPublicSettings } from "@/app/components/PublicContent";
 import styles from "@/app/components/publicUpdates.module.css";
 import { getPublishedAnnouncements } from "@/lib/public-data";
+import { eventMetadata } from "@/lib/event-metadata";
+import { defaultSettings, eventDatesAnnouncement, type SiteSettings } from "@/lib/events";
 
-export const metadata: Metadata = {
-  title: "Announcements",
-  description: "Official updates about Geekathon 2K27, published by Geeky MACET.",
-};
+export const generateMetadata = eventMetadata("Announcements", "Read official updates from the Geeky MACET organizers.", "/announcements");
+
+function DateAnnouncement({ settings }: { settings: SiteSettings }) {
+  return (
+    <article className={styles.entry}>
+      <div className={styles.meta}><span className={styles.kicker}><Megaphone size={15} aria-hidden="true" /> Geeky MACET</span></div>
+      <h2 className={styles.title}>{eventDatesAnnouncement(settings.eventDates)}</h2>
+      <p className={styles.copy}>{settings.venue}</p>
+      <Link className="text-link" href="/schedule">View the event schedule <ArrowRight size={16} aria-hidden="true" /></Link>
+    </article>
+  );
+}
+
+async function LiveDateAnnouncement() {
+  const { settings } = await readPublicSettings();
+  return <DateAnnouncement settings={settings} />;
+}
 
 async function PublishedAnnouncements() {
   const announcements = await getPublishedAnnouncements().catch(() => null);
   if (!announcements) return <p className="notice" role="status">Announcements could not be loaded. Please try again shortly.</p>;
-  if (!announcements.length) {
-    return (
-      <div className={styles.empty}>
-        <Megaphone size={30} aria-hidden="true" />
-        <h2 className={styles.title}>No announcements yet</h2>
-        <p className={styles.copy}>Official updates from Geeky MACET will appear here.</p>
-        <Link className="text-link" href="/schedule">View the event schedule <ArrowRight size={16} /></Link>
-      </div>
-    );
-  }
+  if (!announcements.length) return null;
 
   return (
-    <div className={styles.feed}>
+    <>
       {announcements.map((announcement) => (
         <article className={styles.entry} key={announcement._id}>
           <div className={styles.meta}>
@@ -39,7 +45,7 @@ async function PublishedAnnouncements() {
           <p className={styles.copy}>{announcement.body}</p>
         </article>
       ))}
-    </div>
+    </>
   );
 }
 
@@ -48,7 +54,10 @@ export default function AnnouncementsPage() {
     <>
       <PageIntro label="Geeky MACET" title="Announcements" description="Official updates from the Geekathon 2K27 organizers." />
       <section className="shell-width page-gutter" aria-label="Published announcements">
-        <Suspense fallback={<LoadingPanel label="Loading announcements…" />}><PublishedAnnouncements /></Suspense>
+        <div className={styles.feed}>
+          <Suspense fallback={<DateAnnouncement settings={defaultSettings} />}><LiveDateAnnouncement /></Suspense>
+          <Suspense fallback={<LoadingPanel label="Loading announcements…" />}><PublishedAnnouncements /></Suspense>
+        </div>
       </section>
     </>
   );

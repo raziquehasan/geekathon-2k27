@@ -247,4 +247,75 @@ test("unified registration on an isolated MongoDB replica set", { timeout: 120_0
     assert.match(csv, /"Roll number".*"Course","Batch"/);
     assert.ok(rows.every(({ student }) => csv.includes(`"${student.rollNumber}"`)));
   });
+
+  await t.test("validates and publishes launch settings without changing legacy settings or registrations", async () => {
+    const id = { _id: "geekathon-2k27" };
+    await settings.updateOne(id, { $set: {
+      dates: "Legacy festival date label",
+      datesConfirmed: false,
+      "events.dsa-challenge.dates": "Legacy competition date label",
+    } });
+    const settingsUrl = `${base}/api/admin/settings`;
+    const loadPublic = async () => (await (await fetch(`${base}/api/public/settings`)).json()).data;
+    const current = (await (await fetch(settingsUrl, { headers })).json()).data;
+    assert.equal(current.dates, "7th & 9th January 2027");
+    assert.equal(current.events["english-speaking"].registrationOpen, false);
+    assert.equal(current.showcase.themes.length, 10);
+    assert.equal(current.showcase.criteria.reduce((sum, { weight }) => sum + weight, 0), 100);
+
+    const next = structuredClone(current);
+    next.eventDates = ["2027-01-08", "2027-01-10"];
+    next.venue = "Isolated test venue";
+    next.registrationDeadline = "2027-01-06T17:30";
+    next.schedule = "Isolated schedule note";
+    next.events["dsa-challenge"].date = "2027-01-08";
+    next.events["dsa-challenge"].startTime = "10:00";
+    next.events["dsa-challenge"].endTime = "11:30";
+    next.showcase.themes.push("Isolated test theme");
+    next.showcase.prizeDescriptions[0] = "Isolated test prize";
+    const save = (values, session = headers) => fetch(settingsUrl, {
+      method: "PUT",
+      headers: { ...session, "Content-Type": "application/json" },
+      body: JSON.stringify(values),
+    });
+
+    assert.equal((await save(next, {})).status, 401);
+    for (const change of [
+      (draft) => { draft.eventDates.reverse(); },
+      (draft) => { draft.events["dsa-challenge"].date = "2027-01-09"; },
+      (draft) => { draft.events["dsa-challenge"].endTime = "09:00"; },
+      (draft) => { draft.showcase.criteria[0].weight = 29; },
+    ]) {
+      const invalid = structuredClone(next);
+      change(invalid);
+      assert.equal((await save(invalid)).status, 400);
+    }
+
+    const counts = await Promise.all([students.countDocuments(), registrations.countDocuments(), teams.countDocuments()]);
+    const draft = await save(next);
+    assert.equal(draft.status, 200, await draft.text());
+    const publicDraft = await loadPublic();
+    assert.equal(publicDraft.dates, "8th & 10th January 2027");
+    assert.equal(publicDraft.events["dsa-challenge"].date, "");
+    assert.equal(publicDraft.schedule, "");
+
+    const published = await save({ ...next, schedulePublished: true });
+    assert.equal(published.status, 200, await published.text());
+    const publicSettings = await loadPublic();
+    assert.equal(publicSettings.venue, next.venue);
+    assert.equal(publicSettings.registrationDeadline, next.registrationDeadline);
+    assert.equal(publicSettings.schedule, next.schedule);
+    assert.equal(publicSettings.events["dsa-challenge"].date, next.eventDates[0]);
+    assert.equal(publicSettings.events["dsa-challenge"].endTime, "11:30");
+    assert.equal(publicSettings.events["english-speaking"].registrationOpen, false);
+    assert.equal(publicSettings.showcase.themes.at(-1), "Isolated test theme");
+    assert.equal(publicSettings.showcase.prizeDescriptions[0], "Isolated test prize");
+    assert.match(await (await fetch(`${base}/schedule`)).text(), /Isolated test venue/);
+    assert.equal(await db.collection("announcements").countDocuments(), 0);
+    const stored = await settings.findOne(id);
+    assert.equal(stored.dates, "Legacy festival date label");
+    assert.equal(stored.datesConfirmed, false);
+    assert.equal(stored.events["dsa-challenge"].dates, "Legacy competition date label");
+    assert.deepEqual(await Promise.all([students.countDocuments(), registrations.countDocuments(), teams.countDocuments()]), counts);
+  });
 });
