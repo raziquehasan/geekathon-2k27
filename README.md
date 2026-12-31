@@ -25,6 +25,7 @@ Each competition awards a gold medal for first place, a silver medal for second 
 | --- | --- |
 | Competitions | [Explore events](https://geekathon-2k27.vercel.app/events) |
 | Registration | [Register](https://geekathon-2k27.vercel.app/register) |
+| Registration management | [Manage Registration](https://geekathon-2k27.vercel.app/manage-registration) |
 | Problem statements | [View problem statements](https://geekathon-2k27.vercel.app/problem-statements) |
 | Schedule | [View schedule](https://geekathon-2k27.vercel.app/schedule) |
 | Core team | [Meet the team](https://geekathon-2k27.vercel.app/#core-team) |
@@ -74,6 +75,14 @@ For new entries, the identity combines normalized college, course, and roll numb
 
 Existing records, roll numbers, and teams are retained. For historical entries, the server uses the recorded course where available and checks either course when the historical course is unknown. The previous submission endpoints use the same validation and registration service. Historic competition links open the unified form, and event URLs and internal identifiers are preserved.
 
+### Registration change requests
+
+Open **Manage Registration**, enter your registration ID, and tell the organizers what you want to change or review. Meet the organizers with your college ID and registration confirmation. They match your identity to their existing record before sharing registration information or applying changes. If the confirmation is missing, visit the organizers with your college ID so they can find the record in person. A submission acknowledges receipt without showing whether the reference exists.
+
+The student editing window closes at **5 January 2027, 11:59 PM IST**. From midnight on 6 January, the server rejects student change requests and their approval. Students can still ask for a records review. The window is separate from the competition registration switches. A student who already has a registration uses this review process to add, switch, or rejoin competitions.
+
+In **Change requests**, match the student's college ID to the existing enrollment, and verify their authority before approving. For team additions, also verify the joining student's consent. **Student records** provides direct organizer corrections and shows participation history. Withdrawals preserve the original registration ID and timestamp. Rejoining reactivates the original entry. A team leader must transfer leadership before departing a team with other members. Existing team codes remain available to the organizers through the team view.
+
 ## Skill Issue? participation
 
 The Innovation & Project Showcase is an intra-college competition open to students from all branches. Participants enter solo or in teams of one to six and bring a working MVP to demonstrate to judges. AI and PowerPoint are optional, and any suitable technology is allowed. The event page includes ten suggested themes, the proposed judging weights, and the demonstration flow.
@@ -83,6 +92,7 @@ The Innovation & Project Showcase is an intra-college competition open to studen
 - View unique participants, total event registrations, individual competition counts, and team counts for Skill Issue?
 - View each competition's registrations separately and filter by course, branch, batch, and semester.
 - Inspect participant and team details, including complete roll numbers, and export the filtered results as CSV.
+- Search students by name, roll number, email, or phone. Review change requests, edit details and teams, transfer leadership, and view modification history. Dashboard totals count active participation separately from withdrawn entries and archived teams.
 - Manage official dates, venue, schedule publication, per-competition dates and times, registration availability, and the optional registration deadline in IST.
 - Manage themes and judging weights for Skill Issue?, reward descriptions, problem statements, announcements, and Core Team visibility.
 
@@ -137,6 +147,13 @@ Import the repository into Vercel using the Next.js preset and a compatible Node
 
 For individual Vercel environment variable fields, enter raw values without surrounding quotes or dotenv-specific dollar-sign escapes. Never commit actual credentials. Verify connectivity using [the production health endpoint](https://geekathon-2k27.vercel.app/api/health).
 
+### Student management rollout and rollback
+
+1. Review the pull request and isolated tests before authorizing a production release. Confirm Atlas backup or point-in-time recovery is available and verify a restore into a separate staging database. Record pre-release counts for students, registrations by status, and teams by status using read-only queries.
+2. The release needs no data backfill. It adds change-request, audit, and expiring rate-window collections, plus optional historical roster data on teams that are archived by an authorized action. Existing IDs, team codes, registration timestamps, records, and existing unique registration and roster indexes carry forward. Use an isolated database for Preview testing.
+3. After authorized release, check the production health endpoint, dates and registration settings, and verify the management interface using read-only requests. Keep real enrollment checks and mutations in the organizer workflow.
+4. If a rollback is needed, pause approvals. Deploy a corrective build from the release that disables the affected screens or endpoints while retaining the soft-withdrawal and public ownership protections. Retain the request queue, audit and enrollment collections. Check production health and counts again. Use the separate restored staging database for recovery comparisons and reconcile records individually so newer registrations are retained.
+
 ## Contributing
 
 Start from the latest main branch and create a separate feature branch:
@@ -159,4 +176,4 @@ npm run build
 node --test scripts/event-launch.test.mjs
 ```
 
-Run `node --test scripts/registration.test.mjs` after building to test the registration API against a local writable MongoDB replica set. It defaults to `127.0.0.1:27197`. Set `GEEKATHON_TEST_MONGO_HOST` to another loopback port if needed. The test suite launches its own local app with synthetic admin credentials and a temporary database.
+Run `node --test scripts/registration.test.mjs` after building to test registrations and the management workflow against a local writable MongoDB replica set. It defaults to `127.0.0.1:27197`. Set `GEEKATHON_TEST_MONGO_HOST` to another loopback port if needed. The test suite launches its own local app with synthetic admin credentials, a temporary database, and a controllable server clock for the IST cutoff tests.

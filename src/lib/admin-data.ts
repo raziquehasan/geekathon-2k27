@@ -4,9 +4,11 @@ import Team from "@/models/Team";
 import Registration, { type StoredAcademicDetails } from "@/models/Registration";
 import connectDB from "./mongodb";
 import { eventSlugs, events, institution, type EventSlug } from "./events";
-import { ApiError, hasMongoCode } from "./http";
-import { matchingStudents, registrationDatabase, toPublicEvent, toStoredEvent } from "./registration-data";
-import { semestersByCourse, semestersForCourse } from "./registration-options";
+import { ApiError } from "./http";
+import { toPublicEvent, toStoredEvent } from "./registration-data";
+import { getStudentManagement, manageStudent } from "./student-management";
+import { generateRollNumber, rollNumberPrefix } from "./registration-options";
+import { managementProfileSchema } from "./management-validation";
 import type { ParticipantEdit } from "./validation";
 
 type StudentRecord = {
@@ -50,7 +52,12 @@ export async function listRegistrations(filters: URLSearchParams, limit?: number
   if (event && !(eventSlugs as readonly string[]).includes(event)) {
     throw new ApiError(400, "Choose a valid competition.");
   }
-  const query = Registration.find(event ? { event: toStoredEvent(event as EventSlug) } : {})
+  const status = filters.get("status");
+  if (status && status !== "registered" && status !== "cancelled") throw new ApiError(400, "Choose a valid participation status.");
+  const query = Registration.find({
+    ...(event && { event: toStoredEvent(event as EventSlug) }),
+    ...(status && { status: status === "cancelled" ? "cancelled" : { $ne: "cancelled" } }),
+  })
     .sort({ createdAt: -1, _id: -1 })
     .populate<{ student: StudentRecord | null; team: TeamSummary | null }>([
       { path: "student", model: Student },
@@ -71,7 +78,7 @@ export async function listRegistrations(filters: URLSearchParams, limit?: number
     _id: String(row._id),
     event: toPublicEvent(row.event),
     registrationId: row.registrationId,
-    status: row.status,
+    status: row.status === "cancelled" ? "cancelled" : "registered",
     createdAt: row.createdAt.toISOString(),
     student: studentData(row.student, row.academics, row.rollNumber),
     team: row.team ? { ...row.team, _id: String(row.team._id) } : null,
@@ -88,20 +95,26 @@ export async function listRegistrations(filters: URLSearchParams, limit?: number
 
 export async function adminStats() {
   await connectDB();
-  const [participants, totalRegistrations, totalTeams, agenticParticipants, dsaRegistrations, englishRegistrations, recent] =
+  const active = { $ne: "cancelled" } as const;
+  const [participants, totalRegistrations, withdrawnRegistrations, totalTeams, cancelledTeams,
+    agenticParticipants, dsaRegistrations, englishRegistrations, recent] =
     await Promise.all([
-      Registration.distinct("student"),
-      Registration.countDocuments(),
-      Team.countDocuments(),
-      Registration.countDocuments({ event: "agentic-ai" }),
-      Registration.countDocuments({ event: "dsa" }),
-      Registration.countDocuments({ event: "english-speaking" }),
+      Registration.distinct("student", { status: active }),
+      Registration.countDocuments({ status: active }),
+      Registration.countDocuments({ status: "cancelled" }),
+      Team.countDocuments({ status: active }),
+      Team.countDocuments({ status: "cancelled" }),
+      Registration.countDocuments({ event: "agentic-ai", status: active }),
+      Registration.countDocuments({ event: "dsa", status: active }),
+      Registration.countDocuments({ event: "english-speaking", status: active }),
       listRegistrations(new URLSearchParams(), 8),
     ]);
   return {
     uniqueParticipants: participants.length,
     totalRegistrations,
+    withdrawnRegistrations,
     totalTeams,
+    cancelledTeams,
     agenticParticipants,
     dsaRegistrations,
     englishRegistrations,
@@ -114,93 +127,49 @@ export async function listTeams() {
   const teams = await Team.find().sort({ createdAt: -1 }).populate<{
     leader: StudentRecord | null;
     members: StudentRecord[];
+    formerMembers?: StudentRecord[];
   }>([
     { path: "leader", model: Student },
     { path: "members", model: Student },
+    { path: "formerMembers", model: Student },
   ]).lean();
   return teams.map((team) => ({
     _id: String(team._id),
     teamName: team.teamName,
     teamCode: team.teamCode,
     leader: studentData(team.leader),
-    members: team.members.map((member) => studentData(member)).filter((student) => student !== null),
+    members: (team.status === "cancelled" && team.formerMembers ? team.formerMembers : team.members)
+      .map((member) => studentData(member)).filter((student) => student !== null),
     createdAt: team.createdAt.toISOString(),
     status: team.status,
   }));
 }
 
-export async function editRegistration(id: string, { course, branch, batch, semester, rollNumber, ...participant }: ParticipantEdit) {
-  const mongoose = await registrationDatabase();
-  try {
-    return await mongoose.connection.transaction(async (session) => {
-      const registration = await Registration.findById(id).session(session);
-      if (!registration) throw new ApiError(404, "Registration not found.");
-      const existing = await Student.findById(registration.student).session(session);
-      if (!existing) throw new ApiError(404, "Participant not found.");
-      const nextSemester = semester ?? registration.academics?.semester;
-      const nextCourse = course ?? registration.academics?.course ?? existing.course;
-      if (nextSemester && !semestersForCourse(nextCourse).includes(nextSemester)) {
-        throw new ApiError(400, "Select a semester available for the participant's course.");
-      }
-      const rollChanged = rollNumber !== (registration.rollNumber ?? existing.rollNumber);
-      const nextRollNumber = rollChanged ? rollNumber : existing.rollNumber;
-      const { collegeKey, rollNumberKey, emailMatch, rollMatches } = await matchingStudents({ ...participant, course: nextCourse, rollNumber: nextRollNumber }, session, registration.student);
-      if (emailMatch || rollMatches.length) throw new ApiError(409, "The email or college roll number belongs to another participant.");
-      if (existing.course && course && existing.course !== course) {
-        const otherEntries = { student: existing._id, _id: { $ne: registration._id } };
-        const incompatibleSemester = await Registration.exists({
-          ...otherEntries, "academics.semester": { $exists: true, $nin: semestersByCourse[course] },
-        }).session(session);
-        if (incompatibleSemester) throw new ApiError(400, "Another registration has a semester outside the selected course.");
-        await Registration.updateMany(otherEntries, { $set: { "academics.course": course } }, { session });
-      }
-      const student = await Student.findByIdAndUpdate(registration.student, {
-        $set: { ...participant, collegeKey, ...(rollChanged && { rollNumber }), ...(existing.course && { course: nextCourse, rollNumberKey }) },
-      }, { new: true, runValidators: true, session }).lean();
-      if (!student) throw new ApiError(404, "Participant not found.");
-      for (const [field, value] of Object.entries({ course, branch, batch, semester })) {
-        if (value !== undefined) registration.set(`academics.${field}`, value);
-      }
-      if (registration.isModified("academics")) await registration.save({ session });
-      if (rollChanged) {
-        await Registration.updateMany({ student: existing._id, rollNumber: { $exists: true } }, { $set: { rollNumber } }, { session });
-      }
-      return studentData(student, registration.academics, rollChanged ? rollNumber : registration.rollNumber);
-    });
-  } catch (error) {
-    if (hasMongoCode(error, 11000)) throw new ApiError(409, "The email or college roll number belongs to another participant.");
-    throw error;
+export async function editRegistration(id: string, { rollNumber, ...draft }: ParticipantEdit) {
+  await connectDB();
+  const registration = await Registration.findById(id).select("student rollNumber").lean();
+  if (!registration) throw new ApiError(404, "Registration not found.");
+  const studentId = String(registration.student);
+  const { profile } = await getStudentManagement(studentId);
+  const { id: _id, rollNumber: existingRoll, ...previous } = profile;
+  const next = { ...previous, ...draft };
+  const prefix = rollNumberPrefix(next.branch, next.college);
+  const digits = rollNumber.slice(1, 3);
+  if (rollNumber !== (registration.rollNumber ?? existingRoll) && prefix !== null &&
+      (!/^\d{2}$/.test(digits) || generateRollNumber(prefix, digits, next.batch) !== rollNumber)) {
+    throw new ApiError(400, "Enter a roll number that matches the selected branch and batch.");
   }
-}
-
-export async function deleteRegistration(id: string) {
-  const mongoose = await registrationDatabase();
-  await mongoose.connection.transaction(async (session) => {
-    const registration = await Registration.findById(id).session(session);
-    if (!registration) throw new ApiError(404, "Registration not found.");
-    await Student.updateOne({ _id: registration.student }, { $inc: { __v: 1 } }, { session });
-
-    if (registration.team) {
-      const team = await Team.findById(registration.team).session(session);
-      if (team) {
-        const members = team.members.filter((member) => !member.equals(registration.student));
-        if (!members.length) {
-          await team.deleteOne({ session });
-        } else {
-          team.members = members;
-          if (team.leader.equals(registration.student)) team.leader = members[0];
-          await team.save({ session });
-        }
-      }
-    }
-
-    await registration.deleteOne({ session });
-    const hasRegistrations = await Registration.exists({ student: registration.student }).session(session);
-    const hasTeams = await Team.exists({
-      $or: [{ members: registration.student }, { leader: registration.student }],
-    }).session(session);
-    if (!hasRegistrations && !hasTeams) await Student.deleteOne({ _id: registration.student }, { session });
-  });
+  const rollNumberInput = rollNumber === (registration.rollNumber ?? existingRoll) ? { mode: "keep" } :
+    prefix === null ? { mode: "manual", rollNumber } : { mode: "generated", studentNumber: digits };
+  const parsed = managementProfileSchema.safeParse({ ...next, rollNumberInput });
+  if (!parsed.success) throw new ApiError(400, parsed.error.issues[0].message);
+  const updated = (await manageStudent(studentId, { kind: "profile", profile: parsed.data })).profile;
+  return {
+    _id, fullName: updated.fullName, email: updated.email, phone: updated.phone, college: updated.college,
+    course: updated.course || null, branch: updated.branch, batch: updated.batch || null,
+    semester: updated.semester || null, semesterOrYear: updated.semester ? "Semester " + updated.semester : "",
+    rollNumber: updated.rollNumber,
+  };
 }
 
 function csvCell(value: string | null | undefined) {
@@ -214,7 +183,7 @@ export async function registrationsCsv(filters: URLSearchParams) {
   const headings = ["Registration ID", "Competition", "Status", "Full name", "Email", "Phone", "College",
     "Branch", "Semester", "Roll number", "Team", "Team code", "Registered at (UTC)", "Course", "Batch"];
   const rows = registrations.map(({ registrationId, event, status, student, team, createdAt }) => [
-    registrationId, events[event].title, status, student?.fullName, student?.email, student?.phone,
+    registrationId, events[event].title, status === "cancelled" ? "Withdrawn" : "Active", student?.fullName, student?.email, student?.phone,
     student?.college, student?.branch, student?.semesterOrYear, student?.rollNumber, team?.teamName,
     team?.teamCode, createdAt, student?.course, student?.batch,
   ]);
