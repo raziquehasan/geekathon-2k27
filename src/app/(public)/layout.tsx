@@ -4,6 +4,8 @@ import { Toaster } from "sonner";
 import Footer from "@/app/components/Footer";
 import Navbar from "@/app/components/Navbar";
 import { readPublicSettings } from "@/app/components/PublicContent";
+import { formatEventDates } from "@/lib/event-dates";
+import { defaultSettings } from "@/lib/events";
 
 const orbitron = localFont({
   src: "../fonts/orbitron-latin.woff2",
@@ -13,9 +15,8 @@ const orbitron = localFont({
 });
 
 async function FooterDates() {
-  const { settings, available } = await readPublicSettings();
-  if (!available) return "See the event schedule for dates";
-  return `${settings.datesConfirmed ? "" : "Proposed · "}${settings.dates}`;
+  const { settings } = await readPublicSettings();
+  return formatEventDates(settings.eventDates);
 }
 
 export default function PublicLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -26,7 +27,7 @@ export default function PublicLayout({ children }: Readonly<{ children: React.Re
         <Navbar />
       </Suspense>
       <main id="main-content">{children}</main>
-      <Footer eventDates={<Suspense fallback="See the event schedule for dates"><FooterDates /></Suspense>} />
+      <Footer eventDates={<Suspense fallback={formatEventDates(defaultSettings.eventDates)}><FooterDates /></Suspense>} />
       <Toaster theme="dark" position="bottom-right" />
     </div>
   );

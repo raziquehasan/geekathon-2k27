@@ -1,6 +1,11 @@
 # Geekathon 2K27
 
-Geeky MACET’s college event portal for the Agentic AI Project Showcase, DSA Coding Challenge, and Public Speaking Competition at MACET, Patna.
+Geeky MACET’s college event takes place on **7th & 9th January 2027** at **MACET Campus, Patna**.
+
+- Thursday, 7th January 2027
+- Saturday, 9th January 2027
+
+The detailed competition schedule will be announced by the organizers. The homepage counts down to midnight IST on each official event date until the dates have concluded.
 
 ## Live website
 
@@ -59,12 +64,17 @@ For new entries, the identity combines normalized college, course, and roll numb
 
 Existing records, roll numbers, and teams are retained. For historical entries, the server uses the recorded course where available and checks either course when the historical course is unknown. The previous submission endpoints use the same validation and registration service. Historic competition links open the unified form, and event URLs and internal identifiers are preserved.
 
+## Project Showcase
+
+The Agentic AI Project Showcase is an intra-college competition open to students from all branches. Participants enter solo or in teams of one to six and bring a working MVP to demonstrate to judges. AI and PowerPoint are optional. The event page includes ten suggested themes, the proposed judging weights, the demonstration flow, and the four prize categories. Exact rewards and the competition schedule are pending.
+
 ## Admin capabilities
 
 - View unique participants, total event registrations, individual competition counts, and Agentic AI team counts.
 - View each competition's registrations separately and filter by course, branch, batch, and semester.
 - Inspect participant and team details, including complete roll numbers, and export the filtered results as CSV.
-- Manage event registration availability, schedules, announcements, problem statements, and Core Team visibility.
+- Manage official dates, venue, schedule publication, per-competition dates and times, registration availability, and the optional registration deadline in IST.
+- Manage Project Showcase themes, judging weights and prize descriptions, plus problem statements, announcements, and Core Team visibility.
 
 ## Tech stack
 
@@ -91,7 +101,7 @@ node scripts/admin-credentials.mjs your-admin@example.com
 
 Store the generated password privately. Copy only the three environment variable lines for `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, and `JWT_SECRET` into the existing `.env.local`. Preserve the backslashes before each dollar sign in the bcrypt hash so Next.js loads them literally. Restart the server and sign in at [http://localhost:3000/admin](http://localhost:3000/admin).
 
-Registration starts closed for every competition. Use **Event Settings** in the dashboard to open registrations and publish confirmed details. The schedule field accepts one item per line. Use **Problem Statements** and **Announcements** to publish content to the public site.
+Use **Event Settings** to assign competitions to one of the two official dates and enter IST times. Enable schedule publication when the details are ready. The schedule notes field accepts one item per line. Judging weights must total 100%. Registration availability comes from each competition’s switch. The optional deadline is displayed to participants when set. Use **Problem Statements** and **Announcements** to publish content to the public site.
 
 ## Core team
 
@@ -136,6 +146,7 @@ npm ci
 npm run lint
 npx tsc --noEmit
 npm run build
+node --test scripts/event-launch.test.mjs
 ```
 
 Run `node --test scripts/registration.test.mjs` after building to test the registration API against a local writable MongoDB replica set. It defaults to `127.0.0.1:27197`. Set `GEEKATHON_TEST_MONGO_HOST` to another loopback port if needed. The test suite launches its own local app with synthetic admin credentials and a temporary database.

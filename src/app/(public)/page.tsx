@@ -5,21 +5,25 @@ import {
   ArrowDown, ArrowRight, ArrowUpRight, Braces, CalendarDays, CircleCheck, Compass,
   FilePenLine, Lightbulb, MapPin, Megaphone, Mic, Network, Plus, Swords, Target, Trophy, Users,
 } from "lucide-react";
-import { EventGrid, EventTimeline } from "@/app/components/EventPresentation";
+import { EventGrid } from "@/app/components/EventPresentation";
 import { CoreTeamSection } from "@/app/components/CoreTeamSection";
+import { EventCountdown } from "@/app/components/EventCountdown";
 import { HomeReveal } from "@/app/components/HomeReveal";
 import { OrganizerProfile, type Organizer } from "@/app/components/OrganizerProfile";
 import { ParticleNetwork } from "@/app/components/ParticleNetwork";
 import { PublishedDate } from "@/app/components/PublishedDate";
-import { RegistrationCountdown } from "@/app/components/RegistrationCountdown";
 import { readPublicSettings, SettingsUnavailable } from "@/app/components/PublicContent";
 import { LoadingPanel } from "@/app/components/PublicStates";
-import { agenticTeamCapacity, defaultSettings, eventSlugs, institution, registrationHref, type SiteSettings } from "@/lib/events";
+import { eventDateParts, formatEventDates } from "@/lib/event-dates";
+import { eventMetadata } from "@/lib/event-metadata";
+import { defaultSettings, eventDatesAnnouncement, eventSlugs, institution, registrationHref, showcasePrizeTitles, type SiteSettings } from "@/lib/events";
 import { getPublishedAnnouncements } from "@/lib/public-data";
 import styles from "./home.module.css";
 
+export const generateMetadata = eventMetadata("Geekathon 2K27", "Explore the Project Showcase, DSA Coding Challenge, and Public Speaking Competition from GeekyMACET.", "/");
+
 const benefits = [
-  { icon: Braces, title: "Technical innovation", text: "Turn a new idea into an agentic AI prototype you can demonstrate.", tone: "mint" },
+  { icon: Braces, title: "Technical innovation", text: "Build and demonstrate a working prototype that solves a real problem. AI is optional.", tone: "mint" },
   { icon: Lightbulb, title: "Practical learning", text: "Put what you’ve learned in class to work on a live challenge.", tone: "blue" },
   { icon: Target, title: "Problem-solving", text: "Break down complex problems and test your approach.", tone: "cyan" },
   { icon: Mic, title: "Communication", text: "Present your ideas with confidence and clarity.", tone: "violet" },
@@ -28,22 +32,23 @@ const benefits = [
 ];
 
 const steps = [
-  { icon: Compass, title: "Choose your competition", text: "Explore Agentic AI, DSA, and Public Speaking to find the right challenge." },
+  { icon: Compass, title: "Choose your competition", text: "Explore the Project Showcase, DSA, and Public Speaking to find the right challenge." },
   { icon: FilePenLine, title: "Complete your registration", text: "Select your competitions in one form and save the registration ID for each entry." },
-  { icon: Network, title: "Create or join an AI team", text: "Team leaders get a unique code. Members register individually with that code. Teams can have one to six members, including the leader." },
-  { icon: Swords, title: "Prepare and compete", text: "Follow the official announcements and schedule. Agentic AI participants should prepare a working MVP." },
+  { icon: Network, title: "Create or join a showcase team", text: "Team leaders get a unique code. Members register individually with that code. Teams can have one to six members, including the leader." },
+  { icon: Swords, title: "Prepare and compete", text: "Follow the announcements and schedule. Project Showcase participants must bring a working MVP to demonstrate to the judges." },
 ];
 
 const faq = [
   { question: "Do I need a student account?", answer: "No. Enter your details directly on the registration form." },
   { question: "How do I register?", answer: <>Open <Link href="/register">registration</Link>, select the open competitions you want to enter, and submit your details once. Save the registration IDs shown on the confirmation screen.</> },
-  { question: "How do I create an AI team?", answer: <>Choose Create a Team in <Link href={registrationHref("agentic-ai")}>registration</Link>. Your confirmation shows the unique code to share with teammates.</> },
+  { question: "How do I create a Project Showcase team?", answer: <>Choose Create a Team in <Link href={registrationHref("agentic-ai")}>registration</Link>. Your confirmation shows the unique code to share with teammates.</> },
   { question: "How do I join an existing team?", answer: <>Choose Join a Team in <Link href={registrationHref("agentic-ai")}>registration</Link> and submit your details with the code from your team leader.</> },
-  { question: "What is the maximum AI team size?", answer: "An Agentic AI team can have up to six members, including the team leader." },
-  { question: "Can I participate individually?", answer: "Yes. DSA and Public Speaking are individual competitions. For a solo Agentic AI entry, create a team with yourself as the only member." },
+  { question: "What is the maximum Project Showcase team size?", answer: "A Project Showcase team can have up to six members, including the team leader." },
+  { question: "Can I participate individually?", answer: "Yes. DSA and Public Speaking are individual competitions. For a solo Project Showcase entry, create a team with yourself as the only member." },
+  { question: "Do I need to use AI in my Project Showcase entry?", answer: "AI is optional. You can use any technology that suits the problem. Bring a working MVP to demonstrate to the judges." },
   { question: "Can I participate in multiple competitions?", answer: "Yes. You can register once for each competition." },
   { question: "When will problem statements be released?", answer: <>Check <Link href="/problem-statements">Problem Statements</Link> for releases from Geeky MACET.</> },
-  { question: "When will the official schedule be announced?", answer: <>Geeky MACET will post schedule updates on the <Link href="/schedule">schedule page</Link>.</> },
+  { question: "Where can I find competition timings?", answer: <>See the <Link href="/schedule">schedule page</Link> for competition dates and timings as the organizers publish them.</> },
 ];
 
 type RegistrationState = "open" | "partial" | "closed" | "checking" | "unavailable";
@@ -76,38 +81,59 @@ function RegistrationActions({ state, hero = false }: { state: RegistrationState
   return (
     <div className={styles.actions}>
       <Link className={"button " + styles.primaryButton} href="/register">
-        {acceptsEntries ? "Register Now" : "View Registration"} <ArrowRight size={17} aria-hidden="true" />
+        {hero || acceptsEntries ? "Register Now" : "View Registration"} <ArrowRight size={17} aria-hidden="true" />
       </Link>
       <Link className={"button button-quiet " + styles.secondaryButton} href={hero ? "#events" : "/events"}>
-        {hero ? "Explore Competitions" : "Explore Events"} {hero && <ArrowDown size={15} aria-hidden="true" />}
+        Explore Events {hero && <ArrowDown size={15} aria-hidden="true" />}
       </Link>
     </div>
   );
 }
 
-function HeroDetails({ settings, state }: { settings: SiteSettings; state: RegistrationState }) {
-  const schedulePublished = settings.datesConfirmed
-    && (Boolean(settings.schedule.trim()) || eventSlugs.some((slug) => Boolean(settings.events[slug].dates || settings.events[slug].timing)));
-
+function HeroLaunch({ settings, state }: { settings: SiteSettings; state: RegistrationState }) {
   return (
     <>
-      <ul className={styles.heroFacts} aria-label="Event facts">
-        <li><Swords size={15} aria-hidden="true" />{eventSlugs.length} Competitions</li>
-        <li><Users size={15} aria-hidden="true" />AI Teams of 1–{agenticTeamCapacity} Members</li>
-        <li><CalendarDays size={15} aria-hidden="true" />{settings.dates}{!settings.datesConfirmed && <span>— Proposed</span>}</li>
-      </ul>
-      <div className={styles.heroRegistration}>
-        <RegistrationSignal state={state} />
-        <RegistrationCountdown schedulePublished={schedulePublished} />
+      <div className={styles.launchBanner}>
+        <Megaphone size={17} aria-hidden="true" />
+        <p>{eventDatesAnnouncement(settings.eventDates)}</p>
+        <Link href="/schedule">View schedule <ArrowUpRight size={15} aria-hidden="true" /></Link>
       </div>
-      <RegistrationActions state={state} hero />
+      <div className={styles.heroHeading}>
+        <p className={styles.organizerLabel}><span aria-hidden="true" />GeekyMACET Presents</p>
+        <h1 id="home-title" className={styles.wordmark}><span>GEEKATHON</span>{" "}<strong>2K27</strong></h1>
+        <p className={styles.heroCollege}><MapPin size={17} aria-hidden="true" />{settings.venue}</p>
+      </div>
+      <HomeReveal className={styles.launchGrid}>
+        <div className={styles.calendarGroup}>
+          <p className={styles.launchLabel}><CircleCheck size={16} aria-hidden="true" />Official Event Dates Confirmed</p>
+          <ul className={styles.calendarCards}>
+            {settings.eventDates.map((date, index) => {
+              const { weekday, month, day, long } = eventDateParts(date);
+              return (
+                <li key={date} data-tone={index === 0 ? "cyan" : "mint"}>
+                  <time className={styles.calendarCard} dateTime={date} aria-label={long}>
+                    <span className={styles.calendarMonth}>{month}<CalendarDays size={17} aria-hidden="true" /></span>
+                    <strong className={styles.calendarDay}>{day}</strong>
+                    <span className={styles.calendarWeekday}>{weekday}</span>
+                  </time>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        <EventCountdown dates={settings.eventDates} />
+      </HomeReveal>
+      <div className={styles.launchActions}>
+        <RegistrationActions state={state} hero />
+        <RegistrationSignal state={state} />
+      </div>
     </>
   );
 }
 
-async function LiveHeroDetails() {
+async function LiveHeroLaunch() {
   const { settings, available } = await readPublicSettings();
-  return <HeroDetails settings={settings} state={registrationState(settings, available)} />;
+  return <HeroLaunch settings={settings} state={registrationState(settings, available)} />;
 }
 
 function HomeHero() {
@@ -117,14 +143,7 @@ function HomeHero() {
       <ParticleNetwork className={styles.network} />
       <div className={styles.heroFrame} aria-hidden="true" />
       <div className={"shell-width " + styles.heroInner}>
-        <p className={styles.organizerLabel}><span aria-hidden="true" />Organized by Geeky MACET</p>
-        <h1 id="home-title" className={styles.wordmark}><span>GEEKATHON</span>{" "}<strong>2K27</strong></h1>
-        <p className={styles.heroTitle}>Where Ideas Become Reality</p>
-        <p className={styles.heroTagline}>Code. Create. Communicate.</p>
-        <p className={styles.heroCollege}><MapPin size={16} aria-hidden="true" />{institution}, Patna</p>
-        <div className={styles.heroDetails}>
-          <Suspense fallback={<HeroDetails settings={defaultSettings} state="checking" />}><LiveHeroDetails /></Suspense>
-        </div>
+        <Suspense fallback={<HeroLaunch settings={defaultSettings} state="checking" />}><LiveHeroLaunch /></Suspense>
       </div>
       <div className={styles.heroEdge} aria-hidden="true" />
     </section>
@@ -182,38 +201,57 @@ function HomeJourney() {
 }
 
 const ranks = [
-  { label: "First Place", number: "01", tone: "gold" },
-  { label: "Second Place", number: "02", tone: "silver" },
-  { label: "Third Place", number: "03", tone: "bronze" },
+  { number: "01", tone: "gold" },
+  { number: "02", tone: "silver" },
+  { number: "03", tone: "bronze" },
+  { number: "", tone: "violet" },
 ];
 
 async function HomeRecognition() {
-  const { settings, available } = await readPublicSettings();
+  const { settings } = await readPublicSettings();
   const prize = settings.events["agentic-ai"].prizes;
-  if (!available) return <SettingsUnavailable />;
-
-  if (prize !== defaultSettings.events["agentic-ai"].prizes) {
-    return <p className={"detail-lines " + styles.prizeUpdate}>{prize || "Prize information will be announced later."}</p>;
-  }
+  const { prizeDescriptions } = settings.showcase;
 
   return (
     <>
       <ol className={styles.podium}>
-        {ranks.map(({ label, number, tone }) => (
-          <li key={number} data-tone={tone}>
+        {ranks.map(({ number, tone }, index) => (
+          <li key={tone} data-tone={tone}>
             <div className={styles.trophy}><Trophy size={42} strokeWidth={1.35} aria-hidden="true" /></div>
-            <div className={styles.podiumStep}><b aria-hidden="true">{number}</b><h3>{label}</h3></div>
+            <div className={styles.podiumStep}>
+              {number && <b aria-hidden="true">{number}</b>}
+              <h3>{showcasePrizeTitles[index]}</h3>
+              {prizeDescriptions[index] && <p>{prizeDescriptions[index]}</p>}
+            </div>
           </li>
         ))}
       </ol>
-      <p className={styles.podiumNote}>Additional special awards may be announced later.</p>
+      {(prize || !prizeDescriptions.some(Boolean)) && (
+        <p className={"detail-lines " + styles.podiumNote}>{prize || "Exact prizes and rewards will be announced by the organizers."}</p>
+      )}
+    </>
+  );
+}
+
+function SchedulePreview({ settings }: { settings: SiteSettings }) {
+  return (
+    <>
+      <ol className="timeline">
+        {settings.eventDates.map((date) => (
+          <li className="timeline-item" key={date}>
+            <span className="timeline-dot"><CalendarDays size={16} aria-hidden="true" /></span>
+            <div><h3><time dateTime={date}>{eventDateParts(date).long}</time></h3><p>{settings.venue}</p></div>
+          </li>
+        ))}
+      </ol>
+      {!settings.schedulePublished && <p className="section-copy">Detailed competition schedule will be announced soon.</p>}
     </>
   );
 }
 
 async function HomeSchedule() {
   const { settings, available } = await readPublicSettings();
-  return <>{!available && <SettingsUnavailable />}<EventTimeline settings={settings} /></>;
+  return <>{!available && <SettingsUnavailable />}<SchedulePreview settings={settings} /></>;
 }
 
 async function HomeAnnouncements() {
@@ -243,6 +281,20 @@ async function HomeAnnouncements() {
   );
 }
 
+function DateFaq({ settings }: { settings: SiteSettings }) {
+  return (
+    <details name="geekathon-faq">
+      <summary>When and where is Geekathon 2K27?<Plus size={19} aria-hidden="true" /></summary>
+      <p>Geekathon 2K27 takes place on {formatEventDates(settings.eventDates)} at {settings.venue}.</p>
+    </details>
+  );
+}
+
+async function LiveDateFaq() {
+  const { settings } = await readPublicSettings();
+  return <DateFaq settings={settings} />;
+}
+
 function HomeFaq() {
   return (
     <section className={"shell-width " + styles.sectionSpace + " " + styles.faqLayout} id="faq" aria-labelledby="faq-title">
@@ -250,6 +302,7 @@ function HomeFaq() {
         <h2 id="faq-title">Frequently asked questions</h2>
       </HomeReveal>
       <HomeReveal className={styles.faqList}>
+        <Suspense fallback={<DateFaq settings={defaultSettings} />}><LiveDateFaq /></Suspense>
         {faq.map(({ question, answer }) => (
           <details key={question} name="geekathon-faq">
             <summary>{question}<Plus size={19} aria-hidden="true" /></summary>
@@ -331,7 +384,7 @@ export default function Home() {
         <section aria-labelledby="road-title">
           <HomeReveal className={styles.heading}><h2 id="road-title">The road to Geekathon</h2></HomeReveal>
           <HomeReveal className={styles.timeline}>
-            <Suspense fallback={<EventTimeline settings={defaultSettings} />}><HomeSchedule /></Suspense>
+            <Suspense fallback={<SchedulePreview settings={defaultSettings} />}><HomeSchedule /></Suspense>
           </HomeReveal>
           <Link className="text-link" href="/schedule">View full schedule <ArrowRight size={16} aria-hidden="true" /></Link>
         </section>

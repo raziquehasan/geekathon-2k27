@@ -160,7 +160,16 @@ export async function PUT(request: Request, context: Context) {
     if (name !== "settings" || second) return missingRoute();
     const data = await readBody(request, siteSettingsSchema);
     await connectDB();
-    await EventSettings.updateOne({ _id: settingsId }, { $set: data }, { upsert: true, runValidators: true });
+    const { events, showcase, ...festival } = data;
+    const competitionFields = Object.entries(events).flatMap(([slug, values]) =>
+      Object.entries(values).map(([field, value]) => [`events.${slug}.${field}`, value]),
+    );
+    const showcaseFields = Object.entries(showcase).map(([field, value]) => [`showcase.${field}`, value]);
+    await EventSettings.updateOne(
+      { _id: settingsId },
+      { $set: { ...festival, ...Object.fromEntries([...competitionFields, ...showcaseFields]) } },
+      { upsert: true, runValidators: true },
+    );
     return apiSuccess(await getEventSettings());
   });
 }

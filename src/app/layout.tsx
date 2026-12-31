@@ -17,8 +17,8 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://geekathon-2k27.vercel.app"),
   title: { default: "GEEKATHON 2K27 | MACET Patna", template: "%s | GEEKATHON 2K27" },
-  description: "Geeky MACET’s college competition in Agentic AI, data structures and algorithms, and public speaking.",
   icons: { icon: "/images/macet-logo.png" },
 };
 
