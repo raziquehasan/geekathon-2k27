@@ -20,10 +20,10 @@ import styles from "./admin.module.css";
 const navigation = [
   { id: "overview", title: "Overview", icon: LayoutDashboard },
   { id: "registrations", title: "All Registrations", icon: ClipboardList },
-  { id: "agentic", title: "Agentic AI Participants", icon: Activity },
-  { id: "teams", title: "Agentic AI Teams", icon: UsersRound },
-  { id: "dsa", title: "DSA Participants", icon: Braces },
-  { id: "english", title: "Public Speaking Participants", icon: MicVocal },
+  { id: "agentic", title: `${events["agentic-ai"].title} participants`, icon: Activity },
+  { id: "teams", title: `${events["agentic-ai"].title} teams`, icon: UsersRound },
+  { id: "dsa", title: `${events["dsa-challenge"].title} participants`, icon: Braces },
+  { id: "english", title: `${events["english-speaking"].title} participants`, icon: MicVocal },
   { id: "problems", title: "Problem Statements", icon: FileText },
   { id: "announcements", title: "Announcements", icon: Bell },
   { id: "core-team", title: "Core Team", icon: Users },
@@ -35,10 +35,10 @@ type Section = (typeof navigation)[number]["id"];
 const metrics = [
   { key: "uniqueParticipants", label: "Unique participants", icon: Users },
   { key: "totalRegistrations", label: "Event registrations", icon: ClipboardList },
-  { key: "totalTeams", label: "Agentic AI teams", icon: UsersRound },
-  { key: "agenticParticipants", label: "Agentic AI registrations", icon: Activity },
-  { key: "dsaRegistrations", label: "DSA registrations", icon: Braces },
-  { key: "englishRegistrations", label: "Public Speaking registrations", icon: MicVocal },
+  { key: "totalTeams", label: `${events["agentic-ai"].title} teams`, icon: UsersRound },
+  { key: "agenticParticipants", label: `${events["agentic-ai"].title} registrations`, icon: Activity },
+  { key: "dsaRegistrations", label: `${events["dsa-challenge"].title} registrations`, icon: Braces },
+  { key: "englishRegistrations", label: `${events["english-speaking"].title} registrations`, icon: MicVocal },
 ] as const;
 
 function Overview({ onInspect, onAll }: { onInspect: (id: string) => void; onAll: () => void }) {

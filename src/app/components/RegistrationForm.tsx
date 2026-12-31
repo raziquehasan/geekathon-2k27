@@ -61,13 +61,13 @@ function Confirmation({ result }: { result: RegistrationConfirmation }) {
       </dl>
       {team && (
         <div className="confirm-team">
-          <p>Agentic AI team <strong>{team.teamName}</strong></p>
+          <p>{events["agentic-ai"].title} team <strong>{team.teamName}</strong></p>
           <label htmlFor="confirmed-team-code">Team code</label>
           <div className="copy-row">
             <input ref={code} id="confirmed-team-code" readOnly value={team.teamCode} />
             <button className="button button-quiet" type="button" onClick={copyTeamCode}><Copy size={16} aria-hidden="true" /> Copy team code</button>
           </div>
-          <p>Share this code with teammates. They can select Agentic AI and choose Join a Team on the registration form.</p>
+          <p>Share this code with teammates. They can select <strong>{events["agentic-ai"].title}</strong> and choose Join a Team on the registration form.</p>
         </div>
       )}
     </div>
@@ -166,7 +166,10 @@ export default function RegistrationForm({ available, preselected }: {
           <label className="competition-option" key={event}>
             <input type="checkbox" value={event} disabled={!available.includes(event)}
               {...register("competitions", { onChange: () => { clearErrors("competitions"); clearErrors("root"); } })} />
-            <span>{events[event].title}</span>
+            <span className="competition-option-name">
+              <strong>{events[event].title}</strong>
+              <small>{events[event].subtitle}</small>
+            </span>
             <RegistrationStatus open={available.includes(event)} />
           </label>
         ))}
@@ -223,7 +226,7 @@ export default function RegistrationForm({ available, preselected }: {
 
       {agenticSelected && (
         <fieldset className="registration-team" disabled={isSubmitting}>
-          <legend>Agentic AI team</legend>
+          <legend>Team for {events["agentic-ai"].title}</legend>
           <div className="registration-choice form-wide" aria-label="Choose a team option" role="group">
             {(["create-team", "join-team"] as const).map((option) => (
               <button key={option} className="button" type="button" aria-pressed={mode === option}

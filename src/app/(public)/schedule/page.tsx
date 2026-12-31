@@ -6,7 +6,7 @@ import { HomeReveal } from "@/app/components/HomeReveal";
 import { readPublicSettings, SettingsUnavailable } from "@/app/components/PublicContent";
 import { eventDateParts, formatEventDates } from "@/lib/event-dates";
 import { eventMetadata } from "@/lib/event-metadata";
-import { defaultSettings, events, eventSlugs, formatCompetitionTime, type EventSlug, type SiteSettings } from "@/lib/events";
+import { defaultSettings, events, eventSlugs, formatCompetitionTime, updateCompetitionTitle, type EventSlug, type SiteSettings } from "@/lib/events";
 import styles from "./schedule.module.css";
 
 export const generateMetadata = eventMetadata("Schedule", "See the two official event days, competition timings, and schedule updates.", "/schedule");
@@ -21,6 +21,7 @@ function CompetitionSlot({ slug, settings, assigned }: { slug: EventSlug; settin
       <span className={styles.competitionIcon}><Icon size={19} aria-hidden="true" /></span>
       <div>
         <h3><Link href={eventHref(slug)}>{events[slug].title}<ArrowUpRight size={14} aria-hidden="true" /></Link></h3>
+        <p className={styles.slotSubtitle}>{events[slug].subtitle}</p>
         <ul className={styles.slotFacts}>
           {!assigned && <li><CalendarDays size={15} aria-hidden="true" />Competition date pending</li>}
           {(assigned || timing) && <li><Clock3 size={15} aria-hidden="true" />{timing || "Timing pending"}</li>}
@@ -92,7 +93,7 @@ function ScheduleContent({ settings, available }: { settings: SiteSettings; avai
         {settings.schedulePublished && settings.schedule.trim() && (
           <section className={styles.notes} aria-labelledby="schedule-notes">
             <h2 id="schedule-notes">Schedule notes</h2>
-            <p className="detail-lines">{settings.schedule}</p>
+            <p className="detail-lines">{updateCompetitionTitle(settings.schedule)}</p>
           </section>
         )}
       </div>

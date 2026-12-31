@@ -10,7 +10,7 @@ const links = [
   ["/", "Home"],
   ["/events", "Events"],
   ["/#core-team", "Team"],
-  ["/#prizes", "Prizes"],
+  ["/#prizes", "Rewards"],
   ["/problem-statements", "Problem Statements"],
   ["/schedule", "Schedule"],
   ["/#faq", "FAQ"],

@@ -9,27 +9,50 @@ export function registrationHref(event: EventSlug) {
 
 export const events = {
   "agentic-ai": {
-    title: "Agentic AI Project Showcase",
+    title: "Skill Issue?",
+    subtitle: "Innovation & Project Showcase",
+    tagline: "Turn real-world problems into innovative solutions.",
     description: "Bring a working prototype that solves a real-world problem and demonstrate it to a judging panel. AI is optional.",
-    format: "Solo or team of 1–6",
+    format: "Solo or teams of 1–6 members",
     venue: "Seminar Hall",
   },
   "dsa-challenge": {
-    title: "DSA Coding Challenge",
+    title: "Arey Arrey Array",
+    subtitle: "DSA Coding Challenge",
+    tagline: "Think. Code. Solve.",
     description: "Put data structures, algorithms and logical thinking to work in an individual coding competition.",
-    format: "Individual",
+    format: "Individual coding competition",
     venue: "Computer Lab",
   },
   "english-speaking": {
-    title: "Public Speaking Competition",
+    title: "Itne Log?",
+    subtitle: "Public Speaking Competition",
+    tagline: "Speak with confidence. Make an impact.",
     description: "Take the stage and express your ideas with confidence, clarity and effective presentation.",
-    format: "Individual",
+    format: "Individual speaking competition",
     venue: "Seminar Hall",
   },
-} satisfies Record<EventSlug, { title: string; description: string; format: string; venue: string }>;
+} satisfies Record<EventSlug, { title: string; subtitle: string; tagline: string; description: string; format: string; venue: string }>;
+
+export const competitionNames = new Intl.ListFormat("en-IN").format(eventSlugs.map((slug) => events[slug].title));
+
+const legacyCompetitionTitles: Record<string, EventSlug> = {
+  "agentic ai project showcase": "agentic-ai",
+  "dsa coding challenge": "dsa-challenge",
+  "english speaking competition": "english-speaking",
+  "public speaking competition": "english-speaking",
+};
 
 export function updateCompetitionTitle(text: string) {
-  return text.replace(/\bEnglish Speaking Competition\b/gi, events["english-speaking"].title);
+  if (!text) return text;
+  return text.replace(/\b(Agentic AI Project Showcase|DSA Coding Challenge|(?:English|Public) Speaking Competition)\b([.?])?/gi,
+    (_match: string, label: string, punctuation: string | undefined, offset: number) => {
+      const event = events[legacyCompetitionTitles[label.toLowerCase()]];
+      const prefix = text.slice(0, offset).replace(/[\s:—–(|-]+$/, "");
+      if (prefix.endsWith(event.title)) return event.subtitle + (punctuation ?? "");
+      return event.title + (event.title.endsWith("?") ? "" : punctuation ?? "");
+    },
+  );
 }
 
 export interface CompetitionSettings {
@@ -70,7 +93,15 @@ export const institution = "Maulana Azad College of Engineering & Technology";
 export const agenticTeamCapacity = 6;
 export const eventVenue = "MACET Campus, Patna";
 
-export const showcasePrizeTitles = ["First Place", "Second Place", "Third Place", "Wildcard Team — Randomly Selected"] as const;
+export const competitionMedals = [
+  { title: "First Place", medal: "Gold Medal", tone: "gold" },
+  { title: "Second Place", medal: "Silver Medal", tone: "silver" },
+  { title: "Third Place", medal: "Bronze Medal", tone: "bronze" },
+] as const;
+export const showcasePrizeTitles = [
+  ...competitionMedals.map(({ title, medal }) => `${title} · ${medal}`),
+  "Wildcard team — random selection proposed",
+] as const;
 export const legacyShowcaseRules = "Teams may have 1–6 members, including the leader. Solo entries are welcome. A working MVP is expected. A PPT is currently optional, subject to organizer confirmation. Rules for pre-built projects and on-site development are pending.";
 export const legacyShowcasePrizes = "First, second and third positions. Additional special awards may be announced.";
 

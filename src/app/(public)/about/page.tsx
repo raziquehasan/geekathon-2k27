@@ -6,7 +6,7 @@ import { PageIntro } from "@/app/components/EventPresentation";
 import { readPublicSettings } from "@/app/components/PublicContent";
 import { formatEventDates } from "@/lib/event-dates";
 import { eventMetadata } from "@/lib/event-metadata";
-import { defaultSettings, type SiteSettings } from "@/lib/events";
+import { defaultSettings, events, type SiteSettings } from "@/lib/events";
 
 export const generateMetadata = eventMetadata("About", "Meet Geeky MACET and learn what students will do at Geekathon 2K27.", "/about");
 
@@ -32,7 +32,11 @@ export default function AboutPage() {
           </section>
           <section>
             <h2>What you’ll do</h2>
-            <p>At the Agentic AI Project Showcase, demonstrate a working prototype for a real-world problem. AI is optional. The DSA Coding Challenge tests how students reason through programming problems. The Public Speaking Competition focuses on clarity, confidence, and presentation.</p>
+            <ul>
+              <li><strong>{events["agentic-ai"].title}</strong> {events["agentic-ai"].description}</li>
+              <li><strong>{events["dsa-challenge"].title}</strong> {events["dsa-challenge"].description}</li>
+              <li><strong>{events["english-speaking"].title}</strong> {events["english-speaking"].description}</li>
+            </ul>
           </section>
           <section>
             <h2>Meet Geeky MACET</h2>

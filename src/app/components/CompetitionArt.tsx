@@ -1,40 +1,38 @@
 import type { EventSlug } from "@/lib/events";
 
-const nodes = [
-  [30, 115], [77, 60], [91, 168], [110, 104], [136, 36],
-  [191, 159], [181, 48], [224, 109], [248, 54], [266, 157],
-  [307, 95], [344, 46], [365, 139],
-];
-
-function AgentNetwork() {
+function Innovation() {
   return (
     <>
-      <path className="diagram-dim" d="M30 115 77 60 136 36 181 48 248 54 344 46 365 139 266 157 191 159 91 168 30 115Z" />
-      <path className="diagram-dim" d="m77 60 33 44-19 64m19-64 26-68m45 12 43 61-33 50m33-50 24-55 59 41 37-49m-37 49 58 44m-58-44-41 62" />
-      <path d="m91 168 89-64-70 0m70 0 1-56m-1 56 11 55m-11-55 44 5 42 48m-42-48 83-14" />
-      <circle className="diagram-dim" cx="180" cy="104" r="55" />
-      <circle className="diagram-dim" cx="180" cy="104" r="70" strokeDasharray="4 7" />
-      <path d="M180 76l24 14v28l-24 14-24-14V90z M180 84v40m-18-29 36 19m-36 0 36-19" />
-      <circle className="diagram-signal" cx="180" cy="104" r="5.5" />
-      {nodes.map(([x, y]) => <circle className="diagram-node" key={`${x}-${y}`} cx={x} cy={y} r={3} />)}
+      <circle className="diagram-dim" cx="200" cy="98" r="68" strokeDasharray="3 6" />
+      <path className="diagram-dim" d="M36 112h48l27-27h26m-71 64h47l21-21h13m115-36h24l29-29h49m-109 72h44l25 25h35" />
+      <path className="diagram-dim" d="M164 30v19m72-19v19M146 151v20h-26m134-20v20h26" />
+      <circle className="diagram-node" cx="37" cy="112" r="4" />
+      <circle className="diagram-node" cx="66" cy="149" r="4" />
+      <circle className="diagram-node" cx="364" cy="63" r="4" />
+      <circle className="diagram-node" cx="359" cy="160" r="4" />
+      <path className="diagram-node" d="M183 135v-8c0-8-5-12-10-18a35 35 0 1 1 54 0c-5 6-10 10-10 18v8z" strokeWidth="2.5" />
+      <path className="diagram-signal" d="M186 136h28m-26 9h24m-21 9h18m-9-47v24m-11-37 11 13 11-13" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
+      <path className="diagram-signal" d="M200 46V35m-30 21-7-8m67 8 7-8m-82 36h-9m99 0h9" strokeLinecap="round" />
     </>
   );
 }
 
 function Algorithm() {
+  const values = [16, 31, 22, 35, 26];
+
   return (
     <>
-      <path className="diagram-dim" d="M40 52h320v109H40z M40 73h320 M69 161v14h263v-14 M101 52V40h198v12" />
-      <circle className="diagram-node" cx="54" cy="62" r="2" />
-      <circle className="diagram-node" cx="64" cy="62" r="2" />
-      <circle className="diagram-node" cx="74" cy="62" r="2" />
-      <path d="m115 95-28 21 28 20m52-46-23 51m44-46 28 21-28 20" strokeWidth="2.8" strokeLinecap="square" />
-      <path d="M285 105v12m-27 9v-9h55v9" />
-      <path className="diagram-dim" d="M237 85v65" />
-      <rect className="diagram-node" x="276" y="89" width="18" height="16" rx="2" />
-      <rect className="diagram-node" x="250" y="126" width="16" height="16" rx="2" />
-      <rect className="diagram-node" x="305" y="126" width="16" height="16" rx="2" />
-      <path className="diagram-signal" d="M326 106h15m-9 7h9m-4 7h4" />
+      <path className="diagram-dim" d="M33 153V50h334v103H33z M33 68h334 M57 153v13h286v-13" />
+      <path className="diagram-dim" d="M50 59h3m7 0h3m7 0h3m200 0h76" strokeLinecap="round" />
+      <path d="M80 83H68v52h12m240-52h12v52h-12" strokeWidth="2.2" strokeLinecap="round" />
+      {values.map((height, index) => (
+        <g key={height} transform={`translate(${88 + index * 46}, 0)`}>
+          <rect className={index === 3 ? "diagram-node diagram-signal" : "diagram-node"} y="83" width="40" height="52" rx="3" />
+          <path className={index === 3 ? "diagram-signal" : undefined} d={`M20 123v-${height}`} strokeWidth="6" strokeLinecap="round" />
+          <path className="diagram-dim" d="M17 145h6" strokeLinecap="round" />
+        </g>
+      ))}
+      <path className="diagram-signal" d="m241 45 5-5 5 5m6-6-2 8m6-7 5 5-5 5" strokeLinecap="round" strokeLinejoin="round" />
     </>
   );
 }
@@ -57,7 +55,7 @@ function Studio() {
   );
 }
 
-const visuals = { "agentic-ai": AgentNetwork, "dsa-challenge": Algorithm, "english-speaking": Studio } satisfies Record<EventSlug, () => React.JSX.Element>;
+const visuals = { "agentic-ai": Innovation, "dsa-challenge": Algorithm, "english-speaking": Studio } satisfies Record<EventSlug, () => React.JSX.Element>;
 
 export default function CompetitionArt({ slug }: { slug: EventSlug }) {
   const Drawing = visuals[slug];

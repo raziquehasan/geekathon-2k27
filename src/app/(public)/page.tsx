@@ -14,13 +14,16 @@ import { ParticleNetwork } from "@/app/components/ParticleNetwork";
 import { PublishedDate } from "@/app/components/PublishedDate";
 import { readPublicSettings, SettingsUnavailable } from "@/app/components/PublicContent";
 import { LoadingPanel } from "@/app/components/PublicStates";
+import { RewardsRecognition } from "@/app/components/RewardsRecognition";
 import { eventDateParts, formatEventDates } from "@/lib/event-dates";
 import { eventMetadata } from "@/lib/event-metadata";
-import { defaultSettings, eventDatesAnnouncement, eventSlugs, institution, registrationHref, showcasePrizeTitles, type SiteSettings } from "@/lib/events";
+import { competitionNames, defaultSettings, eventDatesAnnouncement, events, eventSlugs, institution, registrationHref, type SiteSettings } from "@/lib/events";
 import { getPublishedAnnouncements } from "@/lib/public-data";
 import styles from "./home.module.css";
 
-export const generateMetadata = eventMetadata("Geekathon 2K27", "Explore the Project Showcase, DSA Coding Challenge, and Public Speaking Competition from GeekyMACET.", "/");
+export const generateMetadata = eventMetadata("Geekathon 2K27", `GeekyMACET presents ${competitionNames}`, "/");
+
+const showcaseTitle = events["agentic-ai"].title;
 
 const benefits = [
   { icon: Braces, title: "Technical innovation", text: "Build and demonstrate a working prototype that solves a real problem. AI is optional.", tone: "mint" },
@@ -32,20 +35,20 @@ const benefits = [
 ];
 
 const steps = [
-  { icon: Compass, title: "Choose your competition", text: "Explore the Project Showcase, DSA, and Public Speaking to find the right challenge." },
+  { icon: Compass, title: "Choose your competition", text: `Find your challenge among ${competitionNames}` },
   { icon: FilePenLine, title: "Complete your registration", text: "Select your competitions in one form and save the registration ID for each entry." },
-  { icon: Network, title: "Create or join a showcase team", text: "Team leaders get a unique code. Members register individually with that code. Teams can have one to six members, including the leader." },
-  { icon: Swords, title: "Prepare and compete", text: "Follow the announcements and schedule. Project Showcase participants must bring a working MVP to demonstrate to the judges." },
+  { icon: Network, title: `Form a team for ${showcaseTitle}`, text: "Team leaders get a unique code. Members register individually with that code. Teams can have one to six members, including the leader." },
+  { icon: Swords, title: "Prepare and compete", text: `Follow the announcements and schedule. Bring a working MVP to demonstrate to the judges if you’re entering ${showcaseTitle}` },
 ];
 
 const faq = [
   { question: "Do I need a student account?", answer: "No. Enter your details directly on the registration form." },
   { question: "How do I register?", answer: <>Open <Link href="/register">registration</Link>, select the open competitions you want to enter, and submit your details once. Save the registration IDs shown on the confirmation screen.</> },
-  { question: "How do I create a Project Showcase team?", answer: <>Choose Create a Team in <Link href={registrationHref("agentic-ai")}>registration</Link>. Your confirmation shows the unique code to share with teammates.</> },
+  { question: `How do I create a team for ${showcaseTitle}`, answer: <>Choose Create a Team in <Link href={registrationHref("agentic-ai")}>registration</Link>. Your confirmation shows the unique code to share with teammates.</> },
   { question: "How do I join an existing team?", answer: <>Choose Join a Team in <Link href={registrationHref("agentic-ai")}>registration</Link> and submit your details with the code from your team leader.</> },
-  { question: "What is the maximum Project Showcase team size?", answer: "A Project Showcase team can have up to six members, including the team leader." },
-  { question: "Can I participate individually?", answer: "Yes. DSA and Public Speaking are individual competitions. For a solo Project Showcase entry, create a team with yourself as the only member." },
-  { question: "Do I need to use AI in my Project Showcase entry?", answer: "AI is optional. You can use any technology that suits the problem. Bring a working MVP to demonstrate to the judges." },
+  { question: `How many students can be on a team for ${showcaseTitle}`, answer: "Up to six members, including the team leader." },
+  { question: "Can I participate individually?", answer: <>Yes. {events["dsa-challenge"].title} and {events["english-speaking"].title} are individual competitions. For a solo entry in {showcaseTitle}, create a team with yourself as the only member.</> },
+  { question: `Do I need to use AI to enter ${showcaseTitle}`, answer: "AI is optional. You can use any technology that suits the problem. Bring a working MVP to demonstrate to the judges." },
   { question: "Can I participate in multiple competitions?", answer: "Yes. You can register once for each competition." },
   { question: "When will problem statements be released?", answer: <>Check <Link href="/problem-statements">Problem Statements</Link> for releases from Geeky MACET.</> },
   { question: "Where can I find competition timings?", answer: <>See the <Link href="/schedule">schedule page</Link> for competition dates and timings as the organizers publish them.</> },
@@ -200,39 +203,6 @@ function HomeJourney() {
   );
 }
 
-const ranks = [
-  { number: "01", tone: "gold" },
-  { number: "02", tone: "silver" },
-  { number: "03", tone: "bronze" },
-  { number: "", tone: "violet" },
-];
-
-async function HomeRecognition() {
-  const { settings } = await readPublicSettings();
-  const prize = settings.events["agentic-ai"].prizes;
-  const { prizeDescriptions } = settings.showcase;
-
-  return (
-    <>
-      <ol className={styles.podium}>
-        {ranks.map(({ number, tone }, index) => (
-          <li key={tone} data-tone={tone}>
-            <div className={styles.trophy}><Trophy size={42} strokeWidth={1.35} aria-hidden="true" /></div>
-            <div className={styles.podiumStep}>
-              {number && <b aria-hidden="true">{number}</b>}
-              <h3>{showcasePrizeTitles[index]}</h3>
-              {prizeDescriptions[index] && <p>{prizeDescriptions[index]}</p>}
-            </div>
-          </li>
-        ))}
-      </ol>
-      {(prize || !prizeDescriptions.some(Boolean)) && (
-        <p className={"detail-lines " + styles.podiumNote}>{prize || "Exact prizes and rewards will be announced by the organizers."}</p>
-      )}
-    </>
-  );
-}
-
 function SchedulePreview({ settings }: { settings: SiteSettings }) {
   return (
     <>
@@ -360,25 +330,13 @@ export default function Home() {
           </div>
           <Link href="/events" className="text-link">All competitions <ArrowRight size={16} aria-hidden="true" /></Link>
         </HomeReveal>
-        <HomeReveal>
-          <Suspense fallback={<LoadingPanel label="Loading competitions…" />}><HomeEvents /></Suspense>
-        </HomeReveal>
+        <Suspense fallback={<LoadingPanel label="Loading competitions…" />}><HomeEvents /></Suspense>
       </section>
 
       <HomeBenefits />
       <HomeJourney />
 
-      <section className={styles.prizeSection} id="prizes" aria-labelledby="prizes-title">
-        <div className={"shell-width " + styles.sectionSpace}>
-          <HomeReveal className={styles.centerHeading}>
-            <h2 id="prizes-title">Compete. Win. Stand out.</h2>
-            <p>Agentic AI Project Showcase prizes and recognition</p>
-          </HomeReveal>
-          <HomeReveal>
-            <Suspense fallback={<LoadingPanel label="Loading prize information…" />}><HomeRecognition /></Suspense>
-          </HomeReveal>
-        </div>
-      </section>
+      <RewardsRecognition />
 
       <div className={"shell-width " + styles.sectionSpace + " " + styles.scheduleLayout}>
         <section aria-labelledby="road-title">

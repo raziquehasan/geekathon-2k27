@@ -5,9 +5,9 @@ import { LoadingPanel } from "@/app/components/PublicStates";
 import RegistrationForm from "@/app/components/RegistrationForm";
 import { eventDateParts, formatEventDates, formatEventTime } from "@/lib/event-dates";
 import { eventMetadata } from "@/lib/event-metadata";
-import { defaultSettings, eventSlugs, type SiteSettings } from "@/lib/events";
+import { competitionNames, defaultSettings, eventSlugs, type SiteSettings } from "@/lib/events";
 
-export const generateMetadata = eventMetadata("Register", "Register for one or more Geekathon 2K27 competitions using a single form.", "/register");
+export const generateMetadata = eventMetadata("Register", `Use one Geekathon 2K27 form to enter ${competitionNames}`, "/register");
 
 function RegistrationDates({ settings }: { settings: SiteSettings }) {
   const [date, time] = settings.registrationDeadline.split("T");

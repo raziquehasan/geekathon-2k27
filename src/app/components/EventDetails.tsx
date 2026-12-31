@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { ArrowLeft, ArrowRight, CalendarDays, LockKeyhole, MapPin, Users } from "lucide-react";
 import { eventDateParts, formatEventDates } from "@/lib/event-dates";
 import { events, formatCompetitionTime, registrationHref, updateCompetitionTitle, type EventSlug } from "@/lib/events";
@@ -6,6 +7,7 @@ import { eventTheme, RegistrationStatus } from "@/app/components/EventPresentati
 import { readPublicSettings, SettingsUnavailable } from "@/app/components/PublicContent";
 import LegacyRegistrationLink from "@/app/components/LegacyRegistrationLink";
 import CompetitionArt from "@/app/components/CompetitionArt";
+import { RewardsRecognition } from "@/app/components/RewardsRecognition";
 
 export function EventIntro({ slug }: { slug: EventSlug }) {
   const event = events[slug];
@@ -19,7 +21,8 @@ export function EventIntro({ slug }: { slug: EventSlug }) {
           <span className="event-icon"><Icon size={29} aria-hidden="true" strokeWidth={1.65} /></span>
           <h1 className="page-title">{event.title}</h1>
         </div>
-        <p className="section-copy">{event.description}</p>
+        <p className="event-subtitle">{event.subtitle}</p>
+        <p className="section-copy">{event.tagline}</p>
       </div>
       <CompetitionArt slug={slug} />
     </header>
@@ -38,7 +41,6 @@ export default async function EventDetails({ slug }: { slug: EventSlug }) {
     { title: "Rules", body: details.rules || "Detailed rules will be announced after confirmation." },
     { title: "Duration", body: details.duration || "The competition duration will be announced later." },
     { title: "Judging criteria", body: details.judgingCriteria || "The judging criteria will be announced later." },
-    ...(details.prizes ? [{ title: "Prizes and recognition", body: details.prizes }] : []),
   ];
   const isOpen = available && details.registrationOpen;
   const date = settings.schedulePublished && settings.eventDates.includes(details.date) ? details.date : "";
@@ -56,7 +58,7 @@ export default async function EventDetails({ slug }: { slug: EventSlug }) {
             {date && <li><CalendarDays size={19} aria-hidden="true" /><div><small>Competition date</small><strong>{eventDateParts(date).long}{timing ? ` · ${timing}` : ""}</strong></div></li>}
           </ul>
           <h2 id="event-guide-title">Competition guide</h2>
-          {ai && <p className="section-copy">Each participant can join one Agentic AI team.</p>}
+          {ai && <p className="section-copy">Each participant can join one team for {event.title}</p>}
           {slug === "english-speaking" && <p className="section-copy">Speaking topics will be announced by the organizers.</p>}
           <dl className="guide-list">
             {guide.map(({ title, body }) => <div key={title}><dt>{title}</dt><dd className="detail-lines">{updateCompetitionTitle(body)}</dd></div>)}
@@ -77,5 +79,22 @@ export default async function EventDetails({ slug }: { slug: EventSlug }) {
         </section>
       </div>
     </div>
+  );
+}
+
+async function LiveCompetitionRewards({ slug }: { slug: EventSlug }) {
+  const { settings } = await readPublicSettings();
+  return (
+    <RewardsRecognition slug={slug}
+      descriptions={slug === "agentic-ai" ? settings.showcase.prizeDescriptions : undefined}
+      note={settings.events[slug].prizes} />
+  );
+}
+
+export function CompetitionRewards({ slug }: { slug: EventSlug }) {
+  return (
+    <Suspense fallback={<RewardsRecognition slug={slug} />}>
+      <LiveCompetitionRewards slug={slug} />
+    </Suspense>
   );
 }

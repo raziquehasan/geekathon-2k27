@@ -1,14 +1,15 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight, ArrowUpRight, CalendarDays, Code2, Cpu, MapPin, Mic, Network, UserRound, Users } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarDays, Code2, Cpu, Lightbulb, MapPin, Mic, Sparkles, UserRound, Users } from "lucide-react";
 import { formatEventDates } from "@/lib/event-dates";
 import { events, eventSlugs, registrationHref, type EventSlug, type SiteSettings } from "@/lib/events";
 import CompetitionArt from "./CompetitionArt";
+import { HomeReveal } from "./HomeReveal";
 
 export const eventTheme = {
-  "agentic-ai": { icon: Network, tone: "emerald" },
+  "agentic-ai": { icon: Lightbulb, tone: "violet" },
   "dsa-challenge": { icon: Code2, tone: "cyan" },
-  "english-speaking": { icon: Mic, tone: "violet" },
+  "english-speaking": { icon: Mic, tone: "emerald" },
 } satisfies Record<EventSlug, { icon: typeof Mic; tone: string }>;
 
 export function eventHref(slug: EventSlug) {
@@ -45,7 +46,7 @@ export function RegistrationStatus({ open }: { open: boolean }) {
 
 export function EventGrid({ settings }: { settings: SiteSettings }) {
   return (
-    <div className="event-grid">
+    <HomeReveal className="event-grid">
       {eventSlugs.map((slug) => {
         const event = events[slug];
         const current = settings.events[slug];
@@ -60,16 +61,26 @@ export function EventGrid({ settings }: { settings: SiteSettings }) {
               <RegistrationStatus open={current.registrationOpen} />
             </div>
             <div className="event-card-body">
-              <h3><Link href={eventHref(slug)}>{event.title}</Link></h3>
-              <p>{event.description}</p>
+              <div className="event-card-heading">
+                <h3><Link href={eventHref(slug)}>{event.title}</Link></h3>
+                <h4>{event.subtitle}</h4>
+              </div>
+              <p className="event-tagline">{event.tagline}</p>
               <ul className="event-facts">
                 <li><CalendarDays size={16} aria-hidden="true" />{formatEventDates(settings.eventDates)}</li>
                 <li><FormatIcon size={16} aria-hidden="true" />{event.format}</li>
                 <li><MapPin size={16} aria-hidden="true" />{current.venue}</li>
-                {slug === "agentic-ai" && <li><Cpu size={16} aria-hidden="true" />Working MVP expected</li>}
               </ul>
+              {slug === "agentic-ai" && (
+                <ul className="event-qualifiers">
+                  <li><Cpu size={14} aria-hidden="true" />Working MVP required</li>
+                  <li><Sparkles size={14} aria-hidden="true" />AI optional</li>
+                </ul>
+              )}
               <div className="event-actions">
-                <Link href={eventHref(slug)} className="text-link">View details <ArrowRight size={15} /></Link>
+                <Link href={eventHref(slug)} className="text-link" aria-label={`View details for ${event.title}`}>
+                  View details <ArrowRight size={15} aria-hidden="true" />
+                </Link>
                 {current.registrationOpen ? (
                   <Link href={registrationHref(slug)} className="small-button" aria-label={`Register for ${event.title}`}>
                     Register <ArrowUpRight size={14} aria-hidden="true" />
@@ -82,6 +93,6 @@ export function EventGrid({ settings }: { settings: SiteSettings }) {
           </article>
         );
       })}
-    </div>
+    </HomeReveal>
   );
 }

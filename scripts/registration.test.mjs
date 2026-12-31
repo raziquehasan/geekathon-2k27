@@ -172,7 +172,7 @@ test("unified registration on an isolated MongoDB replica set", { timeout: 120_0
     ]);
     assert.deepEqual([generated.status, manual.status].sort(), [201, 409]);
     const duplicate = generated.status === 409 ? generated : manual;
-    assert.match(duplicate.message, /DSA Coding Challenge.*Public Speaking Competition/);
+    assert.match(duplicate.message, /Arey Arrey Array.*Itne Log\?/);
     assert.equal(await students.countDocuments({ collegeKey: "macet", course: "B.Tech", rollNumberKey: "09023" }), 1);
     const ai = { mode: "create-team", teamName: "Remaining event" };
     expectStatus(await register(submission("remaining", { competitions: ["agentic-ai", "dsa-challenge"], agentic: ai })), 409);
@@ -229,7 +229,7 @@ test("unified registration on an isolated MongoDB replica set", { timeout: 120_0
     await settings.updateOne({ _id: "geekathon-2k27" }, { $set: { "events.english-speaking.registrationOpen": false } });
     const result = await register(submission("closed", { competitions: ["dsa-challenge", "english-speaking"], batch: "2025" }));
     expectStatus(result, 409);
-    assert.match(result.message, /Public Speaking Competition.*closed/);
+    assert.match(result.message, /Itne Log\?.*closed/);
     assert.equal(await students.countDocuments({ email: "closed@example.test" }), 0);
     assert.equal((await fetch(`${base}/api/admin/stats`)).status, 401);
     const stats = (await (await fetch(`${base}/api/admin/stats`, { headers })).json()).data;
@@ -245,7 +245,10 @@ test("unified registration on an isolated MongoDB replica set", { timeout: 120_0
     assert.ok(rows.every(({ student }) => student.rollNumber.startsWith("00") && student.course === "Diploma"));
     const csv = await (await fetch(`${base}/api/admin/registrations/export?${filters}`, { headers })).text();
     assert.match(csv, /"Roll number".*"Course","Batch"/);
+    assert.match(csv, /"Arey Arrey Array"/);
     assert.ok(rows.every(({ student }) => csv.includes(`"${student.rollNumber}"`)));
+    const allCsv = await (await fetch(`${base}/api/admin/registrations/export`, { headers })).text();
+    for (const name of ["Skill Issue?", "Arey Arrey Array", "Itne Log?"]) assert.ok(allCsv.includes(`"${name}"`));
   });
 
   await t.test("validates and publishes launch settings without changing legacy settings or registrations", async () => {
@@ -317,5 +320,30 @@ test("unified registration on an isolated MongoDB replica set", { timeout: 120_0
     assert.equal(stored.datesConfirmed, false);
     assert.equal(stored.events["dsa-challenge"].dates, "Legacy competition date label");
     assert.deepEqual(await Promise.all([students.countDocuments(), registrations.countDocuments(), teams.countDocuments()]), counts);
+  });
+
+  await t.test("displays current branding for published historical content without rewriting it", async () => {
+    const announcements = db.collection("announcements");
+    const problems = db.collection("problemstatements");
+    const [announcement, problem] = await Promise.all([
+      announcements.insertOne({
+        title: "Agentic AI Project Showcase update",
+        body: "Explore Arey Arrey Array — DSA Coding Challenge and English Speaking Competition.",
+        published: true,
+      }),
+      problems.insertOne({
+        title: "Agentic AI Project Showcase brief",
+        description: "Build a working project.",
+        category: "Agentic AI Project Showcase",
+        published: true,
+      }),
+    ]);
+    const read = async (resource) => (await (await fetch(`${base}/api/public/${resource}`)).json()).data;
+    const [publicAnnouncements, publicProblems] = await Promise.all([read("announcements"), read("problem-statements")]);
+    assert.equal(publicAnnouncements[0].title, "Skill Issue? update");
+    assert.equal(publicAnnouncements[0].body, "Explore Arey Arrey Array — DSA Coding Challenge and Itne Log?");
+    assert.equal(publicProblems[0].category, "Skill Issue?");
+    assert.equal((await announcements.findOne({ _id: announcement.insertedId })).title, "Agentic AI Project Showcase update");
+    assert.equal((await problems.findOne({ _id: problem.insertedId })).category, "Agentic AI Project Showcase");
   });
 });
