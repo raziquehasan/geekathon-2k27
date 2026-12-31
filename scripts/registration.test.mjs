@@ -568,8 +568,11 @@ test("unified registration on an isolated MongoDB replica set", { timeout: 120_0
     const clock = (await (await fetch(`${base}/api/manage-registration`)).json()).data;
     assert.deepEqual(clock, { serverNow: cutoff, editingCutoff: cutoff, editingOpen: false });
     expectStatus(await requestChange(reference, "profile"), 409);
-    expectStatus(await approve(pending.id, participation([], { confirmWithdrawal: true })), 409);
     assert.deepEqual((await view(owner)).participation, prior);
+    expectStatus(await approve(pending.id, participation([], {
+      confirmWithdrawal: true, expectedWithdrawals: ["dsa-challenge", "english-speaking"],
+    })), 200);
+    assert.ok((await view(owner)).participation.every((row) => row.status === "cancelled"));
     expectStatus(await requestChange(reference, "review"), 202);
     expectStatus(await approve((await latestRequest(reference, "review")).id), 200);
     const newRegistration = await register(submission("new-after-editing-cutoff", {

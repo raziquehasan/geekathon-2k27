@@ -126,8 +126,7 @@ function VerifyRequest({ request, studentId, busy, approve }: {
   const [error, setError] = useState("");
   if (!student.data) return <DataState {...student} />;
   const view = student.data;
-  const allowed = request.category === "review" || view.editingOpen;
-  const enabled = verified && allowed;
+  const enabled = verified;
   const save: SaveStudentAction = async (action) => approve(action);
 
   async function completeReview() {
@@ -151,15 +150,14 @@ function VerifyRequest({ request, studentId, busy, approve }: {
           </li>)}
         </ul>
       )}
-      {allowed ? (
-        <label className={`${styles.checkField} ${styles.openGate} ${local.verifiedGate}`}>
-          <input type="checkbox" checked={verified} disabled={busy} onChange={(event) => setVerified(event.target.checked)} />
-          <span>I checked the student’s college ID in person, matched the existing record, and verified their authority for this request.</span>
-        </label>
-      ) : (
-        <p className={local.statusNotice}>The student editing deadline has passed. This request can be declined.</p>
+      {!view.editingOpen && (
+        <p className={local.statusNotice}>The student editing deadline has passed. Requests submitted before the deadline remain available for verification and approval.</p>
       )}
-      {allowed && request.category !== "review" && <p className={local.statusNotice}>Applying a change completes this request.</p>}
+      <label className={`${styles.checkField} ${styles.openGate} ${local.verifiedGate}`}>
+        <input type="checkbox" checked={verified} disabled={busy} onChange={(event) => setVerified(event.target.checked)} />
+        <span>I checked the student’s college ID in person, matched the existing record, and verified their authority for this request.</span>
+      </label>
+      {request.category !== "review" && <p className={local.statusNotice}>Applying a change completes this request.</p>}
       {request.category === "profile" && <ProfileEditor key={request.id} view={view} enabled={enabled} busy={busy} save={save} reviewing />}
       {request.category === "participation" && (
         <ParticipationEditor key={request.id} requested={request.requestedEvents} view={view}

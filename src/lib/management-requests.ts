@@ -79,7 +79,6 @@ export async function resolveManagementRequest(id: string, decision: Decision) {
       if (pending.category === "review") {
         if (action) throw new ApiError(400, "A records review cannot apply changes.");
       } else {
-        requireStudentEditing();
         if (!action) throw new ApiError(400, "Choose the verified change to apply.");
         if (pending.category === "profile" && action.kind !== "profile" ||
             pending.category === "participation" && action.kind !== "participation" ||
@@ -101,7 +100,6 @@ export async function resolveManagementRequest(id: string, decision: Decision) {
           }
         }
         await applyManagementAction(registration.student, action, { request: pending._id }, session);
-        requireStudentEditing();
       }
     }
     pending.status = decision.decision;
