@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isEventDate, isEventTime } from "./event-dates";
 import { isGitHubUrl, isLinkedInUrl, isPhotoUrl } from "./core-team";
-import { eventSlugs } from "./events";
+import { events, eventSlugs } from "./events";
 import { generateRollNumber, registrationOptions, rollNumberPrefix, semestersByCourse, semestersForCourse } from "./registration-options";
 
 const required = (max: number) => z.string().trim().min(1, "This field is required.").max(max);
@@ -67,7 +67,7 @@ export const unifiedRegistrationSchema = participantSchema.safeExtend({
     ctx.addIssue({ code: "custom", path: ["competitions"], message: "Select each competition only once." });
   }
   if (competitions.includes("agentic-ai") !== Boolean(agentic)) {
-    ctx.addIssue({ code: "custom", path: ["agentic"], message: "Select Create a Team or Join a Team when entering Agentic AI." });
+    ctx.addIssue({ code: "custom", path: ["agentic"], message: `Select Create a Team or Join a Team when entering ${events["agentic-ai"].title}` });
   }
   if ((rollNumberPrefix(branch, college) !== null) !== (rollNumberInput.mode === "generated")) {
     ctx.addIssue({ code: "custom", path: ["rollNumberInput"], message: "Use the roll number input for your selected college and branch." });

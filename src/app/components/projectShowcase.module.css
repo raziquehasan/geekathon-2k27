@@ -28,9 +28,7 @@
 .overviewCopy > p:last-child,
 .sectionCopy,
 .rules li p,
-.theme p,
-.prizeGrid li p,
-.prizeNote {
+.theme p {
   color: #b0becf;
   line-height: 1.6;
   overflow-wrap: anywhere;
@@ -67,7 +65,6 @@
 .rules li p { margin-top: .12rem; font-size: .88rem; }
 
 .themeGrid,
-.prizeGrid,
 .flow { display: grid; gap: .75rem; margin-top: 1.25rem; }
 
 .themeGrid {
@@ -190,40 +187,6 @@
   @keyframes reveal-step { from { opacity: .68; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 }
 
-.prizeGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-
-.prizeGrid li {
-  --prize-accent: #ffda8e;
-  display: grid;
-  align-content: start;
-  gap: .58rem;
-  min-width: 0;
-  padding: 1rem;
-  border: 1px solid #2e3c4a;
-  border-top-color: color-mix(in srgb, var(--prize-accent), #2e3c4a 45%);
-  border-radius: .45rem;
-  background: radial-gradient(ellipse at top left, color-mix(in srgb, var(--prize-accent) 11%, #0b131d), #0b131d 68%);
-}
-
-.prizeGrid [data-tone="silver"] { --prize-accent: #c9e3fa; }
-.prizeGrid [data-tone="bronze"] { --prize-accent: #ffbb96; }
-.prizeGrid [data-tone="purple"] { --prize-accent: #d8b8ff; }
-
-.prizeIcon {
-  display: grid;
-  width: 2.55rem;
-  height: 2.55rem;
-  place-items: center;
-  border: 1px solid color-mix(in srgb, var(--prize-accent) 38%, #23354a);
-  border-radius: .4rem;
-  background: #0c141f;
-  color: var(--prize-accent);
-}
-
-.prizeGrid h3 { color: var(--prize-accent); font-size: .99rem; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
-.prizeGrid li p { font-size: .87rem; white-space: pre-line; }
-.prizeNote { margin-top: .85rem; }
-
 @media (max-width: 920px) {
   .themeGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .flow { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 1rem; }
@@ -232,7 +195,7 @@
 
 @media (max-width: 690px) {
   .overview, .evaluation { grid-template-columns: minmax(0, 1fr); }
-  .themeGrid, .prizeGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .themeGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 490px) {
@@ -240,9 +203,8 @@
   .flow > li { grid-template-columns: 2rem minmax(0, 1fr); grid-template-rows: auto; align-items: center; }
   .flow li:nth-child(n):not(:last-child)::before { display: block; top: 50%; bottom: calc(-50% - .58rem); width: 1px; border: 0; background: #407685; }
   .flowCard { grid-template-columns: 1.4rem minmax(0, 1fr); align-items: center; }
-  .themeGrid, .prizeGrid { gap: .55rem; }
+  .themeGrid { gap: .55rem; }
   .theme summary { padding: .65rem; }
-  .prizeGrid li { padding: .72rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

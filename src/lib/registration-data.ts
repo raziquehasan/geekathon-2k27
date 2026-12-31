@@ -109,7 +109,7 @@ async function registerInTransaction({ competitions, agentic, participant }: Uni
     if (competitions.includes("agentic-ai") && await Team.exists({
       $or: [{ members: { $in: ids } }, { leader: { $in: ids } }],
     }).session(session)) {
-      throw new ApiError(409, "This roll number already belongs to an Agentic AI team. Deselect Agentic AI and submit again.");
+      throw new ApiError(409, `This roll number already belongs to a team for ${events["agentic-ai"].title} Deselect this competition and submit again.`);
     }
   }
   if (rollMatches.length > 1 || (emailMatch && !student?._id.equals(emailMatch._id))) {

@@ -7,8 +7,10 @@ import { PublishedDate } from "@/app/components/PublishedDate";
 import styles from "@/app/components/publicUpdates.module.css";
 import { getPublishedProblemStatements } from "@/lib/public-data";
 import { eventMetadata } from "@/lib/event-metadata";
+import { events } from "@/lib/events";
 
-export const generateMetadata = eventMetadata("Problem Statements", "Browse published Project Showcase briefs from Geeky MACET.", "/problem-statements");
+const showcase = events["agentic-ai"];
+export const generateMetadata = eventMetadata("Problem Statements", `Browse the published briefs for ${showcase.title}`, "/problem-statements");
 
 async function Statements() {
   const statements = await getPublishedProblemStatements().catch(() => null);
@@ -20,7 +22,7 @@ async function Statements() {
         <FileText size={30} aria-hidden="true" />
         <h2 className={styles.title}>Problem statements will be announced soon.</h2>
         <p className={styles.copy}>Geeky MACET will publish the official project briefs here.</p>
-        <Link className="text-link" href="/events/agentic-ai">Explore the Agentic AI event <ArrowRight size={16} /></Link>
+        <Link className="text-link" href="/events/agentic-ai">Explore {showcase.title} <ArrowRight size={16} /></Link>
       </div>
     );
   }
@@ -48,8 +50,8 @@ async function Statements() {
 export default function ProblemsPage() {
   return (
     <>
-      <PageIntro label="Agentic AI Project Showcase" title="Problem statements"
-        description="Find the official project briefs, requirements, and expected outcomes for the showcase." />
+      <PageIntro label={showcase.title} title="Problem statements"
+        description={`Find the official project briefs, requirements, and expected outcomes for ${showcase.title}`} />
       <section className="shell-width page-gutter" aria-label="Published problem statements">
         <Suspense fallback={<LoadingPanel label="Loading problem statements…" />}><Statements /></Suspense>
       </section>

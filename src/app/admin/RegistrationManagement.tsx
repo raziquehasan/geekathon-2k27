@@ -300,7 +300,7 @@ export function Teams({ onInspect }: { onInspect: (email: string) => void }) {
         <UsersRound size={22} className={styles.accent} aria-hidden="true" />
       </div>
       {teams.data.length ? (
-        <div className={styles.tableScroll} role="region" aria-label="Agentic AI teams table" tabIndex={0}>
+        <div className={styles.tableScroll} role="region" aria-label={`${events["agentic-ai"].title} teams table`} tabIndex={0}>
           <table className={styles.table}>
             <thead><tr><th scope="col">Team</th><th scope="col">Leader</th><th scope="col">Size</th><th scope="col">Registered (IST)</th><th scope="col">Members</th></tr></thead>
             <tbody>
@@ -316,7 +316,7 @@ export function Teams({ onInspect }: { onInspect: (email: string) => void }) {
             </tbody>
           </table>
         </div>
-      ) : <p className={styles.empty}>No Agentic AI teams have registered yet.</p>}
+      ) : <p className={styles.empty}>No teams have registered for {events["agentic-ai"].title}</p>}
       {selected && (
         <Modal title={selected.teamName} onClose={() => setSelected(null)}>
           <dl className={styles.detailsGrid}>

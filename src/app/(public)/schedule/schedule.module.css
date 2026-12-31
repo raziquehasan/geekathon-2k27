@@ -250,6 +250,12 @@
   text-underline-offset: .2em;
 }
 
+.slotSubtitle {
+  margin-top: .2rem;
+  color: #b4c5d2;
+  font-size: .85rem;
+}
+
 .slotFacts {
   display: grid;
   gap: .3rem;

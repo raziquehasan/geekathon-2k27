@@ -7,6 +7,16 @@ Geeky MACET’s college event takes place on **7th & 9th January 2027** at **MAC
 
 The detailed competition schedule will be announced by the organizers. The homepage counts down to midnight IST on each official event date until the dates have concluded.
 
+## Competitions
+
+| Competition | Category | Tagline |
+| --- | --- | --- |
+| [Skill Issue?](https://geekathon-2k27.vercel.app/events/agentic-ai) | Innovation & Project Showcase | Turn real-world problems into innovative solutions. |
+| [Arey Arrey Array](https://geekathon-2k27.vercel.app/events/dsa-challenge) | DSA Coding Challenge | Think. Code. Solve. |
+| [Itne Log?](https://geekathon-2k27.vercel.app/events/english-speaking) | Public Speaking Competition | Speak with confidence. Make an impact. |
+
+Each competition awards a gold medal for first place, a silver medal for second place, and a bronze medal for third place. The proposed Skill Issue? wildcard and medal distribution for winning teams are pending organizer confirmation.
+
 ## Live website
 
 **[Visit Geekathon 2K27](https://geekathon-2k27.vercel.app/)**
@@ -22,13 +32,13 @@ The detailed competition schedule will be announced by the organizers. The homep
 ## Features
 
 - Responsive event website with three competitions.
-- One registration form for all three competitions, with smart roll numbers and Agentic AI team creation or joining.
+- One registration form for all three competitions, with smart roll numbers and team creation or joining for Skill Issue?
 - Authenticated admin dashboard for registrations, CSV exports, event settings, announcements, problem statements, and core team management.
 - MongoDB Atlas persistence and dynamic public content.
 
 ## Registration
 
-Open `/register`, choose any combination of open competitions, and enter your personal and academic details once. Competition-specific Register links preselect the event while registration is open. The confirmation shows your roll number, one registration ID per competition, and your Agentic AI team details when applicable.
+Open `/register`, choose any combination of open competitions, and enter your personal and academic details once. Competition-specific Register links preselect the event while registration is open. The confirmation shows your roll number, one registration ID per competition, and team details for Skill Issue? entries.
 
 | Field | Available options |
 | --- | --- |
@@ -56,25 +66,25 @@ Enter only the two middle digits for branches with a prefix. For example, `04` f
 
 ### Competition and team rules
 
-Agentic AI entrants must create or join a team. Leaders receive a unique shareable code. Members enter that code with their own details. Teams support one to six members including the leader, so a student can create a team for a solo entry. DSA and Public Speaking accept individual entries.
+For Skill Issue?, create or join a team. Leaders receive a unique shareable code. Members enter that code with their own details. Teams support one to six members including the leader, so a student can create a team for a solo entry. Arey Arrey Array and Itne Log? accept individual entries.
 
 `POST /api/registration` validates the selected competitions and writes one registration per competition in a single MongoDB transaction. Any failure rolls back the entire submission, including new student records, teams, and team memberships. A duplicate message names the competitions to deselect before retrying.
 
-For new entries, the identity combines normalized college, course, and roll number. B.Tech and Diploma can use the same roll number at one college. Generated and manual numbers share the same duplicate checks, ignoring case and common separators while keeping leading zeros. Changes to contact details cannot create a second entry in the same competition or membership in another Agentic AI team. MongoDB unique indexes and transaction retries protect concurrent requests.
+For new entries, the identity combines normalized college, course, and roll number. B.Tech and Diploma can use the same roll number at one college. Generated and manual numbers share the same duplicate checks, ignoring case and common separators while keeping leading zeros. Changes to contact details cannot create a second entry in the same competition or membership in another Skill Issue? team. MongoDB unique indexes and transaction retries protect concurrent requests.
 
 Existing records, roll numbers, and teams are retained. For historical entries, the server uses the recorded course where available and checks either course when the historical course is unknown. The previous submission endpoints use the same validation and registration service. Historic competition links open the unified form, and event URLs and internal identifiers are preserved.
 
-## Project Showcase
+## Skill Issue? participation
 
-The Agentic AI Project Showcase is an intra-college competition open to students from all branches. Participants enter solo or in teams of one to six and bring a working MVP to demonstrate to judges. AI and PowerPoint are optional. The event page includes ten suggested themes, the proposed judging weights, the demonstration flow, and the four prize categories. Exact rewards and the competition schedule are pending.
+The Innovation & Project Showcase is an intra-college competition open to students from all branches. Participants enter solo or in teams of one to six and bring a working MVP to demonstrate to judges. AI and PowerPoint are optional, and any suitable technology is allowed. The event page includes ten suggested themes, the proposed judging weights, and the demonstration flow.
 
 ## Admin capabilities
 
-- View unique participants, total event registrations, individual competition counts, and Agentic AI team counts.
+- View unique participants, total event registrations, individual competition counts, and team counts for Skill Issue?
 - View each competition's registrations separately and filter by course, branch, batch, and semester.
 - Inspect participant and team details, including complete roll numbers, and export the filtered results as CSV.
 - Manage official dates, venue, schedule publication, per-competition dates and times, registration availability, and the optional registration deadline in IST.
-- Manage Project Showcase themes, judging weights and prize descriptions, plus problem statements, announcements, and Core Team visibility.
+- Manage themes and judging weights for Skill Issue?, reward descriptions, problem statements, announcements, and Core Team visibility.
 
 ## Tech stack
 

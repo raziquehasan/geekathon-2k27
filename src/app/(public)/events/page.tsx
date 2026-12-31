@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import { EventGrid, PageIntro } from "@/app/components/EventPresentation";
 import { readPublicSettings, SettingsUnavailable } from "@/app/components/PublicContent";
-import { defaultSettings } from "@/lib/events";
+import { competitionNames, defaultSettings } from "@/lib/events";
 import { eventMetadata } from "@/lib/event-metadata";
 
-export const generateMetadata = eventMetadata("Events", "Explore the Project Showcase, DSA Coding Challenge, and Public Speaking Competition.", "/events");
+export const generateMetadata = eventMetadata("Events", `Explore ${competitionNames}`, "/events");
 
 async function CompetitionList() {
   const { settings, available } = await readPublicSettings();

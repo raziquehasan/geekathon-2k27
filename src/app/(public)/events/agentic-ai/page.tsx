@@ -1,12 +1,11 @@
 import { Suspense } from "react";
-import EventDetails, { EventIntro } from "@/app/components/EventDetails";
+import EventDetails, { CompetitionRewards, EventIntro } from "@/app/components/EventDetails";
 import ProjectShowcase from "@/app/components/ProjectShowcase";
 import { LoadingPanel } from "@/app/components/PublicStates";
-import { events } from "@/lib/events";
-import { eventMetadata } from "@/lib/event-metadata";
+import { competitionMetadata } from "@/lib/event-metadata";
 
 const slug = "agentic-ai";
-export const generateMetadata = eventMetadata(events[slug].title, events[slug].description, `/events/${slug}`);
+export const generateMetadata = competitionMetadata(slug);
 
 export default function EventPage() {
   return (
@@ -16,6 +15,7 @@ export default function EventPage() {
         <EventDetails slug={slug} />
       </Suspense>
       <ProjectShowcase />
+      <CompetitionRewards slug={slug} />
     </>
   );
 }

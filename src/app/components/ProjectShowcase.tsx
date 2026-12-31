@@ -5,7 +5,7 @@ import {
   Cpu, FileCheck, HeartPulse, Leaf, Lightbulb, MessagesSquare, Presentation, ShieldCheck,
   Sparkles, Sprout, TrainFront, Trophy, Users,
 } from "lucide-react";
-import { defaultSettings, showcasePrizeTitles, type SiteSettings } from "@/lib/events";
+import { defaultSettings, type SiteSettings } from "@/lib/events";
 import { readPublicSettings } from "./PublicContent";
 import styles from "./projectShowcase.module.css";
 
@@ -36,8 +36,6 @@ const flow = [
   { icon: FileCheck, label: "Evaluation and score compilation" },
   { icon: Trophy, label: "Prize distribution and announcement of results" },
 ];
-
-const prizeTones = ["gold", "silver", "bronze", "purple"];
 
 function ShowcaseOverview() {
   return (
@@ -134,39 +132,19 @@ function ShowcaseCriteria({ criteria, criteriaConfirmed }: Pick<SiteSettings["sh
   );
 }
 
-function ShowcasePrizes({ descriptions, note }: { descriptions: string[]; note?: string }) {
-  return (
-    <section aria-labelledby="showcase-prizes-title">
-      <h2 id="showcase-prizes-title">Prizes and recognition</h2>
-      {!note && !descriptions.some(Boolean) && <p className={styles.sectionCopy}>Exact prizes and rewards are awaiting confirmation.</p>}
-      <ul className={styles.prizeGrid}>
-        {showcasePrizeTitles.map((title, index) => (
-          <li key={title} data-tone={prizeTones[index]}>
-            <span className={styles.prizeIcon}><Trophy size={25} strokeWidth={1.65} aria-hidden="true" /></span>
-            <h3>{title}</h3>
-            {descriptions[index] && <p>{descriptions[index]}</p>}
-          </li>
-        ))}
-      </ul>
-      {note && <p className={`detail-lines ${styles.prizeNote}`}>{note}</p>}
-    </section>
-  );
-}
-
-function ShowcaseContent({ settings, prizeNote }: { settings: SiteSettings["showcase"]; prizeNote?: string }) {
+function ShowcaseContent({ settings }: { settings: SiteSettings["showcase"] }) {
   return (
     <>
       <ShowcaseThemes themes={settings.themes} themesConfirmed={settings.themesConfirmed} />
       <ShowcaseFlow />
       <ShowcaseCriteria criteria={settings.criteria} criteriaConfirmed={settings.criteriaConfirmed} />
-      <ShowcasePrizes descriptions={settings.prizeDescriptions} note={prizeNote} />
     </>
   );
 }
 
 async function LiveShowcaseContent() {
   const { settings } = await readPublicSettings();
-  return <ShowcaseContent settings={settings.showcase} prizeNote={settings.events["agentic-ai"].prizes} />;
+  return <ShowcaseContent settings={settings.showcase} />;
 }
 
 export default function ProjectShowcase() {

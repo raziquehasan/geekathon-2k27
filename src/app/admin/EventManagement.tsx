@@ -170,7 +170,7 @@ const competitionFields = [
   { key: "duration", label: "Duration", multiline: false },
   { key: "rules", label: "Rules", multiline: true },
   { key: "judgingCriteria", label: "Judging criteria", multiline: true },
-  { key: "prizes", label: "Prize information", multiline: true },
+  { key: "prizes", label: "Additional reward information", multiline: true },
 ] as const;
 
 function ShowcaseEditor({ value, busy, onChange }: {
@@ -187,7 +187,7 @@ function ShowcaseEditor({ value, busy, onChange }: {
 
   return (
     <section className={`${styles.panel} ${styles.settingsPanel}`} aria-labelledby="showcase-settings-title">
-      <h2 id="showcase-settings-title">Project Showcase proposal</h2>
+      <h2 id="showcase-settings-title">{events["agentic-ai"].title} settings</h2>
       <label className={styles.field}>
         <span>Project themes, one per line</span>
         <textarea rows={8} value={value.themes.join("\n")} onChange={(event) =>
@@ -229,7 +229,7 @@ function ShowcaseEditor({ value, busy, onChange }: {
           onChange({ ...value, criteriaConfirmed: event.target.checked })} disabled={busy} />
         <span>Mark judging criteria as confirmed</span>
       </label>
-      <h3>Prize descriptions</h3>
+      <h3>Reward descriptions</h3>
       <div className={styles.formGrid}>
         {showcasePrizeTitles.map((title, index) => (
           <label key={title} className={styles.field}>

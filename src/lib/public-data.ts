@@ -71,11 +71,11 @@ export async function getPublishedProblemStatements() {
   const problems = await ProblemStatement.find({ published: true }).sort({ updatedAt: -1 }).lean();
   return problems.map((item) => ({
     _id: String(item._id),
-    title: item.title,
-    description: item.description,
-    category: item.category,
-    requirements: item.requirements,
-    expectedOutcome: item.expectedOutcome,
+    title: updateCompetitionTitle(item.title),
+    description: updateCompetitionTitle(item.description),
+    category: updateCompetitionTitle(item.category),
+    requirements: updateCompetitionTitle(item.requirements),
+    expectedOutcome: updateCompetitionTitle(item.expectedOutcome),
     published: item.published,
     updatedAt: publicUpdateDate(item),
   }));
