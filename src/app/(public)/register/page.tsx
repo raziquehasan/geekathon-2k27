@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { FilePenLine } from "lucide-react";
+import { FilePenLine, Users } from "lucide-react";
 import { PageIntro } from "@/app/components/EventPresentation";
 import { readPublicSettings, SettingsUnavailable } from "@/app/components/PublicContent";
 import { LoadingPanel } from "@/app/components/PublicStates";
@@ -46,6 +46,9 @@ export default function RegisterPage({ searchParams }: PageProps<"/register">) {
         <div className="unified-registration mb-4 flex flex-wrap items-center gap-3">
           <Link className="button button-quiet" href="/manage-registration">
             Manage Registration <FilePenLine size={16} aria-hidden="true" />
+          </Link>
+          <Link className="button button-quiet" href="/find-a-team">
+            Find a Team <Users size={16} aria-hidden="true" />
           </Link>
           <p className="field-hint">Editing deadline <RegistrationEditingDeadline /></p>
         </div>

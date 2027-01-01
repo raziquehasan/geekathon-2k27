@@ -32,14 +32,14 @@ async function countRequest(key: string, limit: number, bucket: number) {
 }
 
 export async function submitManagementRequest(input: RequestInput, request: Request) {
-  if (input.category !== "review") requireStudentEditing();
+  if (input.category !== "review") await requireStudentEditing();
   await connectDB();
   const address = request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim().slice(0, 64) || "local";
   const bucket = Math.floor(Date.now() / windowMs) * windowMs;
   const ipKey = createHash("sha256").update(address).digest("hex");
   await countRequest(ipKey, 12, bucket);
   await countRequest("all", 180, bucket);
-  if (input.category !== "review") requireStudentEditing();
+  if (input.category !== "review") await requireStudentEditing();
   // Store the request independently of whether the reference exists. The public
   // response never reveals an enrollment, profile, or team.
   await RegistrationChangeRequest.create(input);
@@ -59,7 +59,8 @@ export async function getManagementRequests(status: string | null, pageValue: st
   const students = new Map(linked.map((row) => [row.registrationId, String(row.student)]));
   return rows.map((row) => ({
     id: String(row._id), registrationId: row.registrationId, category: row.category,
-    message: row.message, requestedEvents: row.requestedEvents, createdAt: row.createdAt.toISOString(), status: row.status,
+    message: row.message, requestedEvents: row.requestedEvents, recruitmentAction: row.recruitmentAction,
+    createdAt: row.createdAt.toISOString(), status: row.status,
     studentId: references(row.registrationId).map((reference) => students.get(reference)).find(Boolean) ?? null,
   }));
 }
@@ -82,8 +83,15 @@ export async function resolveManagementRequest(id: string, decision: Decision) {
         if (!action) throw new ApiError(400, "Choose the verified change to apply.");
         if (pending.category === "profile" && action.kind !== "profile" ||
             pending.category === "participation" && action.kind !== "participation" ||
-            pending.category === "team" && action.kind === "profile") {
+            pending.category === "team" && action.kind === "profile" ||
+            pending.category === "recruitment" && action.kind !== "set-recruitment") {
           throw new ApiError(400, "The selected change does not match this request.");
+        }
+        if (pending.category === "recruitment" && action.kind === "set-recruitment") {
+          const requested = pending.recruitmentAction === "pause" ? "paused" : "open";
+          if (action.status !== requested) {
+            throw new ApiError(409, "Apply the recruitment action the team leader requested.");
+          }
         }
         if (action.kind === "participation") {
           if (pending.requestedEvents && (pending.requestedEvents.length !== action.events.length ||
@@ -99,7 +107,10 @@ export async function resolveManagementRequest(id: string, decision: Decision) {
             }
           }
         }
-        await applyManagementAction(registration.student, action, { request: pending._id }, session);
+        const actionEmergency = action && "emergency" in action ? action.emergency : undefined;
+        await applyManagementAction(registration.student, action, {
+          request: pending._id, emergency: decision.emergency ?? actionEmergency,
+        }, session);
       }
     }
     pending.status = decision.decision;

@@ -9,6 +9,9 @@ interface Team {
   formerMembers?: Types.ObjectId[];
   problemStatement: Types.ObjectId | null;
   status: "active" | "cancelled";
+  recruitmentStatus: "closed" | "open" | "paused";
+  recruitmentUpdatedAt?: Date;
+  recruitmentUpdatedBy?: string;
   createdAt: Date;
 }
 
@@ -27,6 +30,9 @@ const TeamSchema = new Schema<Team>(
     formerMembers: { type: [{ type: Schema.Types.ObjectId, ref: "Student" }], default: undefined },
     problemStatement: { type: Schema.Types.ObjectId, ref: "ProblemStatement", default: null },
     status: { type: String, enum: ["active", "cancelled"], default: "active" },
+    recruitmentStatus: { type: String, enum: ["closed", "open", "paused"], default: "closed" },
+    recruitmentUpdatedAt: Date,
+    recruitmentUpdatedBy: String,
   },
   { timestamps: true },
 );

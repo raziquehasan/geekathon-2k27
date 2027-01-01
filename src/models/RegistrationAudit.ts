@@ -9,6 +9,8 @@ interface AuditRecord {
   events?: EventSlug[];
   team?: Types.ObjectId;
   request?: Types.ObjectId;
+  application?: Types.ObjectId;
+  reason?: string;
   createdAt: Date;
 }
 
@@ -20,6 +22,8 @@ const schema = new Schema<AuditRecord>({
   events: { type: [String], enum: eventSlugs, default: undefined },
   team: { type: Schema.Types.ObjectId, ref: "Team" },
   request: { type: Schema.Types.ObjectId, ref: "RegistrationChangeRequest" },
+  application: { type: Schema.Types.ObjectId, ref: "TeamApplication" },
+  reason: { type: String, maxlength: 500 },
   createdAt: { type: Date, default: Date.now, required: true },
 });
 schema.index({ student: 1, createdAt: -1 });

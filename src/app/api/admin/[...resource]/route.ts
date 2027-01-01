@@ -17,7 +17,14 @@ import EventSettings from "@/models/EventSettings";
 import ProblemStatement from "@/models/ProblemStatement";
 import Team from "@/models/Team";
 import { getManagementRequests, resolveManagementRequest } from "@/lib/management-requests";
-import { managementActionSchema, requestDecisionSchema } from "@/lib/management-validation";
+import { applicationDecisionSchema, managementActionSchema, recruitmentStatusSchema, requestDecisionSchema } from "@/lib/management-validation";
+import {
+  applicationsCsv, completeNotification, decideTeamApplication, getTeamApplication,
+  listAwaitingTeam, listNotifications, listRecruitmentTeams, listTeamApplications, setTeamRecruitment,
+} from "@/lib/recruitment";
+import { adminEmail } from "@/lib/auth";
+import SettingsAudit from "@/models/SettingsAudit";
+import { deadlineFields } from "@/lib/events";
 import { getStudentManagement, manageStudent, searchStudents, withdrawRegistration } from "@/lib/student-management";
 
 type Context = { params: Promise<{ resource: string[] }> };
@@ -45,12 +52,29 @@ export async function GET(request: Request, context: Context) {
         },
       });
     }
+    if (name === "team-applications" && second === "export" && !extra.length) {
+      return new Response(await applicationsCsv(filters), {
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": 'attachment; filename="geekathon-team-applications.csv"',
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+    if (name === "team-applications" && second && !extra.length) {
+      requireObjectId(second);
+      return apiSuccess(await getTeamApplication(second));
+    }
     if (second) return missingRoute();
     switch (name) {
       case "stats": return apiSuccess(await adminStats());
       case "registrations": return apiSuccess(await listRegistrations(filters));
       case "teams": return apiSuccess(await listTeams());
       case "change-requests": return apiSuccess(await getManagementRequests(filters.get("status"), filters.get("page")));
+      case "team-applications": return apiSuccess(await listTeamApplications(filters));
+      case "team-recruitment": return apiSuccess(await listRecruitmentTeams());
+      case "awaiting-team": return apiSuccess(await listAwaitingTeam());
+      case "notifications": return apiSuccess(await listNotifications(filters.get("status")));
       case "settings": return apiSuccess(await getEventSettings());
       case "problems":
         await connectDB();
@@ -102,6 +126,18 @@ export async function PATCH(request: Request, context: Context) {
     if (name === "student-management") return apiSuccess(await manageStudent(id, await readBody(request, managementActionSchema)));
     if (name === "change-requests") {
       await resolveManagementRequest(id, await readBody(request, requestDecisionSchema));
+      return apiSuccess(null);
+    }
+    if (name === "team-applications") {
+      await decideTeamApplication(id, await readBody(request, applicationDecisionSchema));
+      return apiSuccess(null);
+    }
+    if (name === "team-recruitment") {
+      await setTeamRecruitment(id, await readBody(request, recruitmentStatusSchema));
+      return apiSuccess(null);
+    }
+    if (name === "notifications") {
+      await completeNotification(id);
       return apiSuccess(null);
     }
     if (name === "registrations") return apiSuccess(await editRegistration(id, await readBody(request, participantEditSchema)));
@@ -174,16 +210,44 @@ export async function PUT(request: Request, context: Context) {
     if (name !== "settings" || second) return missingRoute();
     const data = await readBody(request, siteSettingsSchema);
     await connectDB();
-    const { events, showcase, ...festival } = data;
+    const { events, showcase, deadlines, ...festival } = data;
     const competitionFields = Object.entries(events).flatMap(([slug, values]) =>
       Object.entries(values).map(([field, value]) => [`events.${slug}.${field}`, value]),
     );
     const showcaseFields = Object.entries(showcase).map(([field, value]) => [`showcase.${field}`, value]);
-    await EventSettings.updateOne(
-      { _id: settingsId },
-      { $set: { ...festival, ...Object.fromEntries([...competitionFields, ...showcaseFields]) } },
-      { upsert: true, runValidators: true },
-    );
+    const deadlineFieldsToSet = deadlines
+      ? Object.fromEntries(deadlineFields.map(([key]) => [`deadlines.${key}`, deadlines[key] ?? ""]))
+      : {};
+    const mongoose = await registrationDatabase();
+    await mongoose.connection.transaction(async (session) => {
+      const previous = await EventSettings.findById(settingsId).session(session).lean();
+      await EventSettings.updateOne(
+        { _id: settingsId },
+        {
+          $set: {
+            ...festival,
+            ...Object.fromEntries([...competitionFields, ...showcaseFields]),
+            ...deadlineFieldsToSet,
+          },
+        },
+        { upsert: true, runValidators: true, session },
+      );
+      if (deadlines) {
+        const changes = deadlineFields.flatMap(([key, label]) => {
+          const before = previous?.deadlines?.[key] || "";
+          const after = deadlines[key] ?? "";
+          if (before === after) return [];
+          return [{ field: `deadlines.${key} (${label})`, previous: before || "default", next: after || "default" }];
+        });
+        if (changes.length) {
+          await SettingsAudit.create([{
+            actor: adminEmail() ?? "admin",
+            action: "Event deadlines updated",
+            changes,
+          }], { session });
+        }
+      }
+    });
     return apiSuccess(await getEventSettings());
   });
 }

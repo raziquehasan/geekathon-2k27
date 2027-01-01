@@ -1,7 +1,11 @@
 import mongoose, { Schema, type Model } from "mongoose";
-import { type CompetitionSettings, type ShowcaseSettings, type SiteSettings } from "@/lib/events";
+import { type CompetitionSettings, type DeadlineSettings, type ShowcaseSettings, type SiteSettings } from "@/lib/events";
 
-type SettingsDocument = Omit<SiteSettings, "eventDates"> & { _id: string; eventDates?: string[] };
+type SettingsDocument = Omit<SiteSettings, "eventDates" | "deadlines"> & {
+  _id: string;
+  eventDates?: string[];
+  deadlines?: Partial<DeadlineSettings>;
+};
 
 const CompetitionSchema = new Schema<CompetitionSettings>({
   registrationOpen: Boolean,
@@ -22,6 +26,13 @@ const CriterionSchema = new Schema<ShowcaseSettings["criteria"][number]>({
   weight: Number,
 }, { _id: false });
 
+const DeadlineSchema = new Schema<DeadlineSettings>({
+  registration: String,
+  editing: String,
+  departure: String,
+  joining: String,
+}, { _id: false });
+
 const ShowcaseSchema = new Schema<ShowcaseSettings>({
   themes: { type: [String], default: undefined },
   themesConfirmed: Boolean,
@@ -39,6 +50,7 @@ const EventSettingsSchema = new Schema<SettingsDocument>({
   schedule: String,
   schedulePublished: Boolean,
   registrationDeadline: String,
+  deadlines: DeadlineSchema,
   showcase: ShowcaseSchema,
   events: {
     "agentic-ai": CompetitionSchema,

@@ -31,6 +31,34 @@ export function isEventTime(time: string) {
   return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time);
 }
 
+// Admin deadline inputs use datetime-local values ("YYYY-MM-DDTHH:mm") that are
+// always interpreted in IST, matching the rest of the event schedule.
+export function isIstDeadlineInput(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return false;
+  const [date, time] = value.split("T");
+  return isEventDate(date) && isEventTime(time);
+}
+
+export function parseIstDeadline(value: string | undefined | null): number | null {
+  if (!value || !isIstDeadlineInput(value)) return null;
+  const time = Date.parse(`${value}:00+05:30`);
+  return Number.isFinite(time) ? time : null;
+}
+
+const istDeadlineLabelFormat = new Intl.DateTimeFormat("en-IN", {
+  timeZone: eventTimeZone,
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+
+export function istDeadlineLabel(timestamp: number) {
+  return `${istDeadlineLabelFormat.format(timestamp)} IST`;
+}
+
 function ordinal(day: number) {
   const suffix = day >= 11 && day <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[day % 10] ?? "th";
   return `${day}${suffix}`;

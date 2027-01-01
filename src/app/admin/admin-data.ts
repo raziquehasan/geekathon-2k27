@@ -47,6 +47,11 @@ export interface Stats {
   dsaRegistrations: number;
   englishRegistrations: number;
   recent: Registration[];
+  awaitingTeam: number;
+  recruitingTeams: number;
+  pausedRecruitmentTeams: number;
+  fullTeams: number;
+  pendingApplications: number;
 }
 
 export interface ContentItem {

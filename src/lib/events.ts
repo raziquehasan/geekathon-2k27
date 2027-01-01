@@ -77,6 +77,27 @@ export interface ShowcaseSettings {
   prizeDescriptions: string[];
 }
 
+export interface DeadlineSettings {
+  registration: string;
+  editing: string;
+  departure: string;
+  joining: string;
+}
+
+export const defaultDeadlines: DeadlineSettings = {
+  registration: "2027-01-06T00:00",
+  editing: "2027-01-06T00:00",
+  departure: "2027-01-05T00:00",
+  joining: "2027-01-06T00:00",
+};
+
+export const deadlineFields = [
+  ["registration", "New registration deadline"],
+  ["editing", "Student editing deadline"],
+  ["departure", "Team departure deadline"],
+  ["joining", "Team recruitment and joining deadline"],
+] as const;
+
 export interface SiteSettings {
   dates: string;
   datesConfirmed: boolean;
@@ -85,6 +106,7 @@ export interface SiteSettings {
   schedule: string;
   schedulePublished: boolean;
   registrationDeadline: string;
+  deadlines: DeadlineSettings;
   showcase: ShowcaseSettings;
   events: Record<EventSlug, CompetitionSettings>;
 }
@@ -115,6 +137,7 @@ export const defaultSettings: SiteSettings = {
   schedule: "",
   schedulePublished: false,
   registrationDeadline: "",
+  deadlines: defaultDeadlines,
   showcase: {
     themes: [
       "Healthcare and Well-being",

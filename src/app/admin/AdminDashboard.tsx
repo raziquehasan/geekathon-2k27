@@ -3,7 +3,7 @@
 import Image from "next/image";
 import {
   Activity, Bell, Braces, ClipboardCheck, ClipboardList, FileText, LayoutDashboard,
-  LogOut, Menu, MicVocal, Settings, UserRound, Users, UsersRound, X,
+  LogOut, Menu, MicVocal, Settings, UserRound, Users, UsersRound, X, UserSearch,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -16,6 +16,7 @@ import { Registrations, Teams } from "./RegistrationManagement";
 import { ContentManagement, SettingsManagement } from "./EventManagement";
 import { CoreTeamManagement } from "./CoreTeamManagement";
 import { ChangeRequests, StudentRecords } from "./StudentManagement";
+import { AwaitingTeam, OrganizerNotifications, TeamApplications, TeamRecruitment } from "./RecruitmentManagement";
 import { participationStatus } from "./StudentEditor";
 import styles from "./admin.module.css";
 
@@ -24,6 +25,10 @@ const navigation = [
   { id: "registrations", title: "All Registrations", icon: ClipboardList },
   { id: "students", title: "Student records", icon: UserRound },
   { id: "requests", title: "Change requests", icon: ClipboardCheck },
+  { id: "recruitment", title: "Team recruitment", icon: UsersRound },
+  { id: "applications", title: "Team applications", icon: ClipboardCheck },
+  { id: "awaiting", title: "Awaiting team", icon: UserSearch },
+  { id: "notifications", title: "Notifications", icon: Bell },
   { id: "agentic", title: `${events["agentic-ai"].title} participants`, icon: Activity },
   { id: "teams", title: `${events["agentic-ai"].title} teams`, icon: UsersRound },
   { id: "dsa", title: `${events["dsa-challenge"].title} participants`, icon: Braces },
@@ -45,6 +50,11 @@ const metrics = [
   { key: "agenticParticipants", label: `${events["agentic-ai"].title} active registrations`, icon: Activity },
   { key: "dsaRegistrations", label: `${events["dsa-challenge"].title} active registrations`, icon: Braces },
   { key: "englishRegistrations", label: `${events["english-speaking"].title} active registrations`, icon: MicVocal },
+  { key: "awaitingTeam", label: "Awaiting-team students", icon: UserSearch },
+  { key: "recruitingTeams", label: "Recruiting teams", icon: UsersRound },
+  { key: "pausedRecruitmentTeams", label: "Paused recruitment teams", icon: UsersRound },
+  { key: "fullTeams", label: "Full teams", icon: UsersRound },
+  { key: "pendingApplications", label: "Pending team applications", icon: ClipboardCheck },
 ] as const;
 
 function Overview({ onInspect, onAll }: { onInspect: (id: string) => void; onAll: () => void }) {
@@ -163,6 +173,12 @@ export default function AdminDashboard() {
         )}
         {view.section === "students" && <StudentRecords key={view.parameter} initialStudentId={view.parameter} notify={setNotice} />}
         {view.section === "requests" && <ChangeRequests notify={setNotice} />}
+        {view.section === "recruitment" && <TeamRecruitment notify={setNotice} />}
+        {view.section === "applications" && (
+          <TeamApplications notify={setNotice} onManageStudent={(studentId) => navigate("students", studentId)} />
+        )}
+        {view.section === "awaiting" && <AwaitingTeam onManageStudent={(studentId) => navigate("students", studentId)} />}
+        {view.section === "notifications" && <OrganizerNotifications notify={setNotice} />}
         {(view.section === "registrations" || view.section === "agentic" || view.section === "dsa" || view.section === "english") && (
           <Registrations
             key={`${view.section}-${view.parameter}`}

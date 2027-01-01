@@ -8,8 +8,8 @@ import CoreTeamMember from "@/models/CoreTeamMember";
 import { serializeCoreTeamMember } from "./core-team";
 import { formatEventDates, isEventDate, type EventDates } from "./event-dates";
 import {
-  defaultSettings, eventSlugs, legacyShowcasePrizes, legacyShowcaseRules,
-  updateCompetitionTitle, type SiteSettings,
+  defaultDeadlines, defaultSettings, eventSlugs, legacyShowcasePrizes, legacyShowcaseRules,
+  updateCompetitionTitle, type DeadlineSettings, type SiteSettings,
 } from "./events";
 
 export const settingsId = "geekathon-2k27";
@@ -27,6 +27,10 @@ export async function getEventSettings(session?: ClientSession): Promise<SiteSet
     ? [storedDates[0], storedDates[1]]
     : defaultSettings.eventDates;
   const showcase = { ...defaultSettings.showcase, ...settings.showcase };
+  const deadlines: DeadlineSettings = { ...defaultDeadlines, ...settings.deadlines };
+  // The registration cutoff prefers an explicitly saved deadline, then the
+  // legacy registrationDeadline field, then the built-in default.
+  deadlines.registration = settings.deadlines?.registration || settings.registrationDeadline || defaultDeadlines.registration;
   return {
     dates: formatEventDates(eventDates),
     datesConfirmed: true,
@@ -35,6 +39,7 @@ export async function getEventSettings(session?: ClientSession): Promise<SiteSet
     schedule: settings.schedule ?? defaultSettings.schedule,
     schedulePublished: settings.schedulePublished ?? defaultSettings.schedulePublished,
     registrationDeadline: settings.registrationDeadline ?? defaultSettings.registrationDeadline,
+    deadlines,
     showcase,
     events: {
       "agentic-ai": { ...defaultSettings.events["agentic-ai"], ...settings.events?.["agentic-ai"] },

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isEventDate, isEventTime } from "./event-dates";
+import { isEventDate, isEventTime, isIstDeadlineInput, parseIstDeadline } from "./event-dates";
 import { isGitHubUrl, isLinkedInUrl, isPhotoUrl } from "./core-team";
 import { events, eventSlugs } from "./events";
 import { generateRollNumber, registrationOptions, rollNumberPrefix, semestersByCourse, semestersForCourse } from "./registration-options";
@@ -134,6 +134,10 @@ const registrationDeadline = z.string().refine((value) => {
   const [date, time] = value.split("T");
   return value.length === 16 && isEventDate(date) && isEventTime(time ?? "");
 }, "Enter a valid registration deadline in IST.");
+const deadlineInput = z.string().trim().refine(
+  (value) => value === "" || isIstDeadlineInput(value),
+  "Enter a valid deadline in IST (YYYY-MM-DDTHH:mm).",
+);
 
 export const siteSettingsSchema = z.object({
   eventDates: z.tuple([officialDate, officialDate]),
@@ -141,9 +145,15 @@ export const siteSettingsSchema = z.object({
   schedule: z.string().trim().max(8000),
   schedulePublished: z.boolean(),
   registrationDeadline,
+  deadlines: z.object({
+    registration: deadlineInput,
+    editing: deadlineInput,
+    departure: deadlineInput,
+    joining: deadlineInput,
+  }).optional(),
   showcase: showcaseSettingsSchema,
   events: z.record(z.enum(eventSlugs), competitionSettingsSchema),
-}).superRefine(({ eventDates, events }, ctx) => {
+}).superRefine(({ eventDates, deadlines, events }, ctx) => {
   if (eventDates[0] >= eventDates[1]) {
     ctx.addIssue({ code: "custom", path: ["eventDates"], message: "The second event date must be after the first." });
   }
@@ -154,6 +164,24 @@ export const siteSettingsSchema = z.object({
     }
     if (startTime && endTime && startTime >= endTime) {
       ctx.addIssue({ code: "custom", path: ["events", slug, "endTime"], message: "Competition end time must be after its start time." });
+    }
+  }
+  if (deadlines) {
+    const parsed = {
+      departure: deadlines.departure ? parseIstDeadline(deadlines.departure) : null,
+      editing: deadlines.editing ? parseIstDeadline(deadlines.editing) : null,
+      joining: deadlines.joining ? parseIstDeadline(deadlines.joining) : null,
+    };
+    for (const [key, value] of Object.entries(parsed)) {
+      if (value === null && deadlines[key as keyof typeof parsed]) {
+        ctx.addIssue({ code: "custom", path: ["deadlines", key], message: "Enter a valid deadline in IST." });
+      }
+    }
+    if (parsed.departure !== null && parsed.editing !== null && parsed.departure > parsed.editing) {
+      ctx.addIssue({ code: "custom", path: ["deadlines", "editing"], message: "The editing deadline cannot be before the team departure deadline." });
+    }
+    if (parsed.departure !== null && parsed.joining !== null && parsed.departure > parsed.joining) {
+      ctx.addIssue({ code: "custom", path: ["deadlines", "joining"], message: "The joining deadline cannot be before the team departure deadline." });
     }
   }
 });

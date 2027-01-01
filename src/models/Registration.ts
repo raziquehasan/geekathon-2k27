@@ -12,10 +12,11 @@ interface Registration {
   event: StoredEvent;
   registrationId: string;
   rollNumber?: string;
-  status: "registered" | "cancelled";
+  status: "registered" | "cancelled" | "awaiting_team";
   team: Types.ObjectId | null;
   academics?: Partial<StoredAcademicDetails>;
   createdAt: Date;
+  updatedAt: Date;
 }
 
 const RegistrationSchema = new Schema<Registration>(
@@ -24,7 +25,7 @@ const RegistrationSchema = new Schema<Registration>(
     event: { type: String, enum: ["dsa", "english-speaking", "agentic-ai"], required: true },
     registrationId: { type: String, required: true, unique: true },
     rollNumber: { type: String, trim: true },
-    status: { type: String, enum: ["registered", "cancelled"], default: "registered" },
+    status: { type: String, enum: ["registered", "cancelled", "awaiting_team"], default: "registered" },
     team: { type: Schema.Types.ObjectId, ref: "Team", default: null },
     academics: {
       course: { type: String, enum: [...registrationOptions.course] },

@@ -21,6 +21,10 @@ const categories = {
     label: "Change my Skill Issue? team",
     hint: "Explain the team change you want, such as joining, leaving, renaming a team, or transferring leadership.",
   },
+  recruitment: {
+    label: "Manage team recruitment",
+    hint: "Tell the organizers whether you lead a Skill Issue? team and whether you want to open, pause, or resume recruitment for it.",
+  },
   review: {
     label: "Review my registration or team",
     hint: "Tell the organizers what you want to check about your registrations or current team.",
@@ -154,6 +158,7 @@ export function RegistrationChangeForm() {
           category,
           message: String(fields.get("message")).trim(),
           ...(category === "participation" && requestedEvents !== undefined && { requestedEvents }),
+          ...(category === "recruitment" && { recruitmentAction: String(fields.get("recruitmentAction")) }),
         }),
       });
       const result = await response.json() as { success: boolean; message?: string };
@@ -209,6 +214,18 @@ export function RegistrationChangeForm() {
                   ))}
                 </select>
               </div>
+
+              {category === "recruitment" && (
+                <div className="form-field">
+                  <label htmlFor="request-recruitment-action">Recruitment change</label>
+                  <select id="request-recruitment-action" name="recruitmentAction" required>
+                    <option value="open">Open recruitment for my team</option>
+                    <option value="pause">Pause recruitment for my team</option>
+                    <option value="resume">Resume recruitment for my team</option>
+                  </select>
+                  <p className="field-hint">Only the current team leader’s request can be applied. The organizers verify your identity and leadership first.</p>
+                </div>
+              )}
 
               {category === "participation" && (
                 <fieldset className={styles.competitions} aria-describedby="requested-events-hint">

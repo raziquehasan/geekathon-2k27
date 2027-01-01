@@ -1,12 +1,13 @@
 import mongoose, { Schema, type Model } from "mongoose";
 import { eventSlugs, type EventSlug } from "@/lib/events";
-import { changeCategories, type ChangeCategory } from "@/lib/management-types";
+import { changeCategories, type ChangeCategory, type RecruitmentAction } from "@/lib/management-types";
 
 interface ChangeRequest {
   registrationId: string;
   category: ChangeCategory;
   message: string;
   requestedEvents?: EventSlug[];
+  recruitmentAction?: RecruitmentAction;
   status: "pending" | "applied" | "declined";
   createdAt: Date;
   resolvedAt?: Date;
@@ -18,6 +19,7 @@ const schema = new Schema<ChangeRequest>({
   category: { type: String, enum: changeCategories, required: true },
   message: { type: String, required: true, maxlength: 1000 },
   requestedEvents: { type: [String], enum: eventSlugs, default: undefined },
+  recruitmentAction: { type: String, enum: ["open", "pause", "resume"] },
   status: { type: String, enum: ["pending", "applied", "declined"], default: "pending", required: true },
   resolvedAt: Date,
   resolvedBy: String,

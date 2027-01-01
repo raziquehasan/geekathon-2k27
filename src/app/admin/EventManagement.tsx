@@ -3,7 +3,7 @@
 import { Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { eventDateParts, isEventDate } from "@/lib/event-dates";
-import { events, eventSlugs, showcasePrizeTitles, type CompetitionSettings, type EventSlug, type ShowcaseSettings, type SiteSettings } from "@/lib/events";
+import { deadlineFields, events, eventSlugs, showcasePrizeTitles, type CompetitionSettings, type DeadlineSettings, type EventSlug, type ShowcaseSettings, type SiteSettings } from "@/lib/events";
 import {
   adminRequest, errorMessage, useAdminData, type ContentItem,
 } from "./admin-data";
@@ -246,11 +246,17 @@ function ShowcaseEditor({ value, busy, onChange }: {
 
 function SettingsForm({ initial, notify }: { initial: SiteSettings; notify: (message: string) => void }) {
   const [values, setValues] = useState(initial);
+  const [savedDeadlines, setSavedDeadlines] = useState<DeadlineSettings>(initial.deadlines);
   const [eventSlug, setEventSlug] = useState<EventSlug>("agentic-ai");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const competition = values.events[eventSlug];
   const competitionDates = values.eventDates.filter(isEventDate);
+  const deadlinesChanged = deadlineFields.some(([key]) => values.deadlines[key] !== savedDeadlines[key]);
+
+  function updateDeadline(key: keyof DeadlineSettings, value: string) {
+    setValues((previous) => ({ ...previous, deadlines: { ...previous.deadlines, [key]: value } }));
+  }
 
   function updateDate(index: number, value: string) {
     const eventDates: [string, string] = [...values.eventDates];
@@ -270,14 +276,20 @@ function SettingsForm({ initial, notify }: { initial: SiteSettings; notify: (mes
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (deadlinesChanged && !window.confirm(
+      "Save these deadline changes? The previous and new values, timestamp and your admin identity will be recorded in the audit history.",
+    )) return;
     setBusy(true);
     setError("");
     notify("");
     try {
       const showcase = { ...values.showcase, themes: values.showcase.themes.map((theme) => theme.trim()).filter(Boolean) };
       const saved = await adminRequest<SiteSettings>("settings", { method: "PUT", body: JSON.stringify({ ...values, showcase }) });
-      if (saved) setValues(saved);
-      notify("Event settings saved.");
+      if (saved) {
+        setValues(saved);
+        setSavedDeadlines(saved.deadlines);
+      }
+      notify(deadlinesChanged ? "Event settings and deadlines saved." : "Event settings saved.");
     } catch (reason) {
       setError(errorMessage(reason));
     } finally {
@@ -373,6 +385,22 @@ function SettingsForm({ initial, notify }: { initial: SiteSettings; notify: (mes
             </div>
           </details>
         )}
+      </section>
+      <section className={`${styles.panel} ${styles.settingsPanel}`} aria-labelledby="deadline-settings-title">
+        <h2 id="deadline-settings-title">Deadlines (IST)</h2>
+        <p className={styles.muted}>
+          All deadlines are interpreted in Indian Standard Time. Leave a field empty to use the default.
+          Changing a deadline does not reopen cancelled registrations or expired applications.
+        </p>
+        <div className={styles.formGrid}>
+          {deadlineFields.map(([key, label]) => (
+            <label className={styles.field} key={key}>
+              <span>{label}</span>
+              <input type="datetime-local" value={values.deadlines[key]} onChange={(event) =>
+                updateDeadline(key, event.target.value)} disabled={busy} />
+            </label>
+          ))}
+        </div>
       </section>
       <ShowcaseEditor value={values.showcase} busy={busy} onChange={(showcase) => setValues({ ...values, showcase })} />
       {error && <p className={styles.errorText} role="alert">{error}</p>}
