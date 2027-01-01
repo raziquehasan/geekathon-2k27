@@ -7,6 +7,8 @@ import { eventSlugs, events, institution, type EventSlug } from "./events";
 import { ApiError } from "./http";
 import { toPublicEvent, toStoredEvent } from "./registration-data";
 import { getStudentManagement, manageStudent } from "./student-management";
+import TeamApplication from "@/models/TeamApplication";
+import { agenticTeamCapacity } from "./events";
 import { generateRollNumber, rollNumberPrefix } from "./registration-options";
 import { managementProfileSchema } from "./management-validation";
 import type { ParticipantEdit } from "./validation";
@@ -53,10 +55,13 @@ export async function listRegistrations(filters: URLSearchParams, limit?: number
     throw new ApiError(400, "Choose a valid competition.");
   }
   const status = filters.get("status");
-  if (status && status !== "registered" && status !== "cancelled") throw new ApiError(400, "Choose a valid participation status.");
+  if (status && status !== "registered" && status !== "cancelled" && status !== "awaiting_team") {
+    throw new ApiError(400, "Choose a valid participation status.");
+  }
   const query = Registration.find({
     ...(event && { event: toStoredEvent(event as EventSlug) }),
-    ...(status && { status: status === "cancelled" ? "cancelled" : { $ne: "cancelled" } }),
+    ...(status === "awaiting_team" ? { status: "awaiting_team" as const }
+      : status ? { status: status as "registered" | "cancelled" } : {}),
   })
     .sort({ createdAt: -1, _id: -1 })
     .populate<{ student: StudentRecord | null; team: TeamSummary | null }>([
@@ -78,7 +83,7 @@ export async function listRegistrations(filters: URLSearchParams, limit?: number
     _id: String(row._id),
     event: toPublicEvent(row.event),
     registrationId: row.registrationId,
-    status: row.status === "cancelled" ? "cancelled" : "registered",
+    status: row.status === "awaiting_team" ? "awaiting_team" : row.status === "cancelled" ? "cancelled" : "registered",
     createdAt: row.createdAt.toISOString(),
     student: studentData(row.student, row.academics, row.rollNumber),
     team: row.team ? { ...row.team, _id: String(row.team._id) } : null,
@@ -97,7 +102,8 @@ export async function adminStats() {
   await connectDB();
   const active = { $ne: "cancelled" } as const;
   const [participants, totalRegistrations, withdrawnRegistrations, totalTeams, cancelledTeams,
-    agenticParticipants, dsaRegistrations, englishRegistrations, recent] =
+    agenticParticipants, dsaRegistrations, englishRegistrations, recent,
+    awaitingTeam, recruitingTeams, pausedRecruitment, fullTeams, pendingApplications] =
     await Promise.all([
       Registration.distinct("student", { status: active }),
       Registration.countDocuments({ status: active }),
@@ -108,6 +114,11 @@ export async function adminStats() {
       Registration.countDocuments({ event: "dsa", status: active }),
       Registration.countDocuments({ event: "english-speaking", status: active }),
       listRegistrations(new URLSearchParams(), 8),
+      Registration.countDocuments({ event: "agentic-ai", status: "awaiting_team" }),
+      Team.countDocuments({ status: "active", recruitmentStatus: "open" }),
+      Team.countDocuments({ status: "active", recruitmentStatus: "paused" }),
+      Team.countDocuments({ status: "active", [`members.${agenticTeamCapacity - 1}`]: { $exists: true } }),
+      TeamApplication.countDocuments({ status: { $in: ["pending_verification", "pending_decision"] } }),
     ]);
   return {
     uniqueParticipants: participants.length,
@@ -119,6 +130,11 @@ export async function adminStats() {
     dsaRegistrations,
     englishRegistrations,
     recent,
+    awaitingTeam,
+    recruitingTeams,
+    pausedRecruitmentTeams: pausedRecruitment,
+    fullTeams,
+    pendingApplications,
   };
 }
 

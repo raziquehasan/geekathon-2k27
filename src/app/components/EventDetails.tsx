@@ -76,6 +76,11 @@ export default async function EventDetails({ slug }: { slug: EventSlug }) {
               <Link className="text-link" href={registrationHref(slug)}>View registration options <ArrowRight size={16} /></Link>
             </div>
           )}
+          {ai && (
+            <p className="section-copy">
+              <Link className="text-link" href="/find-a-team">Looking for teammates? Browse teams recruiting members <ArrowRight size={16} aria-hidden="true" /></Link>
+            </p>
+          )}
         </section>
       </div>
     </div>

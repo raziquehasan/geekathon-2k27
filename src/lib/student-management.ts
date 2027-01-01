@@ -4,10 +4,14 @@ import Registration, { type StoredAcademicDetails } from "@/models/Registration"
 import RegistrationAudit from "@/models/RegistrationAudit";
 import Student from "@/models/Student";
 import Team from "@/models/Team";
+import TeamApplication from "@/models/TeamApplication";
+import OrganizerNotification, { type NotificationKind } from "@/models/OrganizerNotification";
 import { adminEmail } from "./auth";
+import { cutoffsFromSettings, getDeadlineCutoffs } from "./deadlines";
+import { istDeadlineLabel } from "./event-dates";
 import { agenticTeamCapacity, eventSlugs, institution, type EventSlug } from "./events";
 import { ApiError, hasMongoCode } from "./http";
-import { managementClock, studentEditingDeadlineLabel, type ManagementAction, type ManagementProfile, type ManagementView, type ProfileEdit, type StudentSearchResult, type TeamChoice } from "./management-types";
+import { managementClock, type DeadlineCutoffs, type ManagementAction, type ManagementProfile, type ManagementView, type ProfileEdit, type StudentSearchResult, type TeamChoice } from "./management-types";
 import connectDB from "./mongodb";
 import { getEventSettings } from "./public-data";
 import { matchingStudents, toPublicEvent, toStoredEvent } from "./registration-data";
@@ -15,14 +19,37 @@ import { generateRollNumber, legacyCombinedBranch, normalizeCollege, registratio
 
 type StudentRecord = InferSchemaType<typeof Student.schema> & { _id: Types.ObjectId };
 type RegistrationRecord = InferSchemaType<typeof Registration.schema> & { _id: Types.ObjectId };
-type AuditContext = { request?: Types.ObjectId };
+type AuditContext = { request?: Types.ObjectId; emergency?: { reason: string } };
 const active = { $ne: "cancelled" } as const;
 const showcase = "agentic-ai" satisfies EventSlug;
 const academicFields = ["course", "branch", "batch", "semester"] as const;
 const contactFields = ["fullName", "email", "phone", "college"] as const;
 
-export function requireStudentEditing() {
-  if (!managementClock().editingOpen) throw new ApiError(409, `Registration change requests closed on ${studentEditingDeadlineLabel}.`);
+export async function requireStudentEditing(session?: ClientSession) {
+  const cutoffs = session ? cutoffsFromSettings(await getEventSettings(session)) : await getDeadlineCutoffs();
+  if (Date.now() >= cutoffs.editing) {
+    throw new ApiError(409, `Registration change requests closed on ${istDeadlineLabel(cutoffs.editing)}.`);
+  }
+}
+
+async function requireDeadlineOpen(cutoffs: DeadlineCutoffs, key: "departure" | "joining", context: AuditContext) {
+  if (context.emergency || Date.now() < cutoffs[key]) return;
+  const label = key === "departure" ? "team departure" : "team joining";
+  throw new ApiError(409, `The ${label} deadline has passed. An organizer can record an emergency override with a reason.`);
+}
+
+async function teamCutoffs(session: ClientSession) {
+  return cutoffsFromSettings(await getEventSettings(session));
+}
+
+export async function notifyOrganizers(
+  kind: NotificationKind, student: Types.ObjectId,
+  details: { team?: Types.ObjectId; application?: Types.ObjectId; note?: string } = {},
+  session?: ClientSession,
+) {
+  const entry = { kind, student, ...details };
+  if (session) await OrganizerNotification.create([entry], { session });
+  else await OrganizerNotification.create(entry);
 }
 
 function personSummary(student: StudentRecord): StudentSearchResult {
@@ -76,15 +103,16 @@ export async function getStudentManagement(id: string): Promise<ManagementView> 
   const members = team ? await Student.find({ _id: { $in: team.members } }).select("fullName").lean() : [];
   const names = new Map(members.map((member) => [String(member._id), member.fullName]));
   return {
-    ...managementClock(),
+    ...managementClock(Date.now(), cutoffsFromSettings(settings)),
     profile: profileData(student, registrations),
     participation: registrations.map((entry) => ({
-      event: toPublicEvent(entry.event), status: entry.status === "cancelled" ? "cancelled" : "registered",
+      event: toPublicEvent(entry.event),
+      status: entry.status === "cancelled" ? "cancelled" : entry.status === "awaiting_team" ? "awaiting_team" : "registered",
       registrationId: entry.registrationId, createdAt: entry.createdAt.toISOString(),
     })),
     openEvents: eventSlugs.filter((slug) => settings.events[slug].registrationOpen),
     team: team ? {
-      name: team.teamName, code: team.teamCode,
+      name: team.teamName, code: team.teamCode, recruitmentStatus: team.recruitmentStatus ?? "closed",
       members: team.members.map((member) => ({
         id: String(member), name: names.get(String(member)) ?? "Participant unavailable",
         isLeader: team.leader.equals(member), isSelf: student._id.equals(member),
@@ -98,9 +126,10 @@ export async function getStudentManagement(id: string): Promise<ManagementView> 
 }
 
 async function recordChange(student: Types.ObjectId, action: string, context: AuditContext, session: ClientSession,
-  details: { fields?: string[]; events?: EventSlug[]; team?: Types.ObjectId } = {}) {
+  details: { fields?: string[]; events?: EventSlug[]; team?: Types.ObjectId; application?: Types.ObjectId; reason?: string } = {}) {
   await RegistrationAudit.create([{
-    student, actor: adminEmail() ?? "admin", action, request: context.request, ...details,
+    student, actor: adminEmail() ?? "admin", action, request: context.request,
+    reason: context.emergency?.reason ?? details.reason, ...details,
   }], { session });
 }
 
@@ -170,7 +199,8 @@ async function updateProfile(student: StudentRecord, draft: ProfileEdit, rows: R
 
 type TeamDocument = NonNullable<Awaited<ReturnType<typeof currentTeam>>>;
 
-async function detachTeam(student: Types.ObjectId, team: TeamDocument, context: AuditContext, session: ClientSession) {
+export async function detachTeam(student: Types.ObjectId, team: TeamDocument, context: AuditContext, session: ClientSession) {
+  await requireDeadlineOpen(await teamCutoffs(session), "departure", context);
   const remaining = team.members.filter((member) => !member.equals(student));
   if (team.leader.equals(student) && remaining.length) {
     throw new ApiError(409, "Transfer leadership to a current member before the leader leaves.");
@@ -198,12 +228,17 @@ async function addToTeam(student: Types.ObjectId, team: TeamDocument, context: A
 }
 
 async function chooseTeam(student: Types.ObjectId, previous: TeamDocument | null, choice: TeamChoice, context: AuditContext, session: ClientSession) {
+  const cutoffs = await teamCutoffs(session);
+  // Leaving an existing team is governed by the earlier departure deadline;
+  // joining or creating a first team is governed by the joining deadline.
+  await requireDeadlineOpen(cutoffs, previous ? "departure" : "joining", context);
   if (choice.mode === "join-team") {
     const next = await Team.findOne({ teamCode: choice.teamCode, status: active }).session(session);
     if (!next) throw new ApiError(404, "No active team matches that team code.");
     if (previous?._id.equals(next._id)) return next;
     if (previous) await detachTeam(student, previous, context, session);
     await addToTeam(student, next, context, session);
+    await notifyOrganizers("team_joined", student, { team: next._id }, session);
     return next;
   }
   if (previous) await detachTeam(student, previous, context, session);
@@ -211,6 +246,7 @@ async function chooseTeam(student: Types.ObjectId, previous: TeamDocument | null
     teamName: choice.teamName, teamCode: randomBytes(5).toString("hex").toUpperCase(), leader: student, members: [student],
   }], { session });
   await recordChange(student, "Created project team", context, session, { events: [showcase], team: team._id });
+  await notifyOrganizers("team_joined", student, { team: team._id }, session);
   return team;
 }
 
@@ -218,8 +254,14 @@ async function setParticipation(student: StudentRecord, rows: RegistrationRecord
   context: AuditContext, session: ClientSession) {
   const existing = new Map(rows.map((row) => [toPublicEvent(row.event), row]));
   const selected = new Set(action.events);
-  const additions = action.events.filter((slug) => !existing.has(slug) || existing.get(slug)?.status === "cancelled");
-  const removals = rows.filter((row) => row.status !== "cancelled" && !selected.has(toPublicEvent(row.event)));
+  // Awaiting-team registrations stay on record and are reactivated in place when
+  // the student chooses a team again; cancelled rows behave the same way.
+  const dormant = (row: RegistrationRecord | undefined) => !row || row.status === "cancelled" || row.status === "awaiting_team";
+  const additions = action.events.filter((slug) => dormant(existing.get(slug)));
+  // Only actively registered rows count as withdrawals; awaiting_team rows that
+  // are not re-selected are simply cancelled below.
+  const removals = rows.filter((row) => row.status === "registered" && !selected.has(toPublicEvent(row.event)));
+  const staleAwaiting = rows.filter((row) => row.status === "awaiting_team" && !selected.has(toPublicEvent(row.event)));
   const withdrawn = removals.map((row) => toPublicEvent(row.event));
   if (removals.length && !action.confirmWithdrawal) throw new ApiError(400, "Confirm the listed withdrawals before saving.");
   if (action.confirmWithdrawal && (withdrawn.length !== action.expectedWithdrawals?.length ||
@@ -229,7 +271,13 @@ async function setParticipation(student: StudentRecord, rows: RegistrationRecord
   if (action.team && !selected.has(showcase)) throw new ApiError(400, "Select the Project Showcase before choosing a team.");
   if (context.request && additions.length) {
     const settings = await getEventSettings(session);
-    if (additions.some((slug) => !settings.events[slug].registrationOpen)) {
+    // Only genuinely new or cancelled entries need an open registration gate;
+    // reactivating an awaiting-team row is not a new entry.
+    const gated = additions.filter((slug) => {
+      const row = existing.get(slug);
+      return !row || row.status === "cancelled";
+    });
+    if (gated.some((slug) => !settings.events[slug].registrationOpen)) {
       throw new ApiError(409, "A requested competition is currently closed.");
     }
   }
@@ -237,10 +285,25 @@ async function setParticipation(student: StudentRecord, rows: RegistrationRecord
   let team = await currentTeam(student._id).session(session);
   if (selected.has(showcase) && action.team) team = await chooseTeam(student._id, team, action.team, context, session);
   if (additions.includes(showcase) && !team) throw new ApiError(400, "Choose Create a Team or Join a Team for the Project Showcase.");
-  if (team && removals.some((entry) => entry.event === showcase)) await detachTeam(student._id, team, context, session);
+  const leavingTeam = Boolean(team && removals.some((entry) => entry.event === showcase));
+  if (leavingTeam) await detachTeam(student._id, team!, context, session);
   if (removals.length) {
-    await Registration.updateMany({ _id: { $in: removals.map((row) => row._id) } }, { $set: { status: "cancelled" } }, { session });
-    await recordChange(student._id, "Withdrew from competition", context, session, { events: withdrawn });
+    // Leaving a team keeps the Skill Issue? registration alive as awaiting_team
+    // (same document, team association removed) instead of cancelling it.
+    const awaitingRows = leavingTeam ? removals.filter((row) => row.event === showcase) : [];
+    const cancelledRows = [...removals.filter((row) => !awaitingRows.includes(row)), ...staleAwaiting];
+    if (awaitingRows.length) {
+      await Registration.updateMany({ _id: { $in: awaitingRows.map((row) => row._id) } },
+        { $set: { status: "awaiting_team", team: null } }, { session });
+      await recordChange(student._id, "Left project team — awaiting a new team", context, session,
+        { events: [showcase], team: team?._id });
+      await notifyOrganizers("member_removed", student._id, { team: team?._id, note: "Student left the team voluntarily." }, session);
+    }
+    if (cancelledRows.length) {
+      await Registration.updateMany({ _id: { $in: cancelledRows.map((row) => row._id) } }, { $set: { status: "cancelled" } }, { session });
+      await recordChange(student._id, "Withdrew from competition", context, session,
+        { events: cancelledRows.map((row) => toPublicEvent(row.event)) });
+    }
   }
   const profile = profileData(student, rows);
   const options: Record<(typeof academicFields)[number], readonly string[]> = {
@@ -280,6 +343,21 @@ async function teamAction(student: StudentRecord, action: Exclude<ManagementActi
     await recordChange(student._id, "Renamed project team", context, session, { fields: ["teamName"], team: team._id });
     return;
   }
+  if (action.kind === "set-recruitment") {
+    if (!team.leader.equals(student._id)) {
+      throw new ApiError(403, "Only the current team leader can change recruitment.");
+    }
+    if (action.status === "open") {
+      await requireDeadlineOpen(await teamCutoffs(session), "joining", context);
+    }
+    if ((team.recruitmentStatus ?? "closed") === action.status) return;
+    team.recruitmentStatus = action.status;
+    team.recruitmentUpdatedAt = new Date();
+    team.recruitmentUpdatedBy = adminEmail() ?? "admin";
+    await team.save({ session });
+    await recordChange(student._id, `Set team recruitment to ${action.status}`, context, session, { team: team._id });
+    return;
+  }
   const member = await lockStudent(action.memberId, session);
   const onTeam = team.members.some((id) => id.equals(member._id));
   if (action.kind === "add-member") {
@@ -307,8 +385,17 @@ async function teamAction(student: StudentRecord, action: Exclude<ManagementActi
   }
   if (team.leader.equals(member._id)) throw new ApiError(409, "Transfer leadership before removing the team leader.");
   await detachTeam(member._id, team, context, session);
-  await Registration.updateOne({ student: member._id, event: showcase, status: active }, { $set: { status: "cancelled" } }, { session });
-  await recordChange(member._id, "Project Showcase participation withdrawn by team removal", context, session, { events: [showcase], team: team._id });
+  // Removal preserves the Skill Issue? registration as awaiting_team so the
+  // student can join or create another team before the joining deadline.
+  await Registration.updateOne(
+    { student: member._id, event: showcase, status: { $in: ["registered", "awaiting_team"] } },
+    { $set: { status: "awaiting_team", team: null } },
+    { session },
+  );
+  await recordChange(member._id, "Removed from project team — awaiting a new team", context, session, { events: [showcase], team: team._id });
+  await notifyOrganizers("member_removed", member._id, {
+    team: team._id, note: "Inform the student immediately that they were removed from the team.",
+  }, session);
 }
 
 export async function applyManagementAction(id: string | Types.ObjectId, action: ManagementAction, context: AuditContext, session: ClientSession) {
@@ -324,7 +411,7 @@ export async function applyManagementAction(id: string | Types.ObjectId, action:
 
 export async function managementTransaction<T>(work: (session: ClientSession) => Promise<T>): Promise<T> {
   const mongoose = await connectDB();
-  await RegistrationAudit.init();
+  await Promise.all([RegistrationAudit.init(), OrganizerNotification.init(), TeamApplication.init()]);
   try {
     return await mongoose.connection.transaction(work);
   } catch (error) {
@@ -334,7 +421,8 @@ export async function managementTransaction<T>(work: (session: ClientSession) =>
 }
 
 export async function manageStudent(id: string, action: ManagementAction) {
-  await managementTransaction((session) => applyManagementAction(id, action, {}, session));
+  const emergency = "emergency" in action ? action.emergency : undefined;
+  await managementTransaction((session) => applyManagementAction(id, action, { emergency }, session));
   return getStudentManagement(id);
 }
 
@@ -349,5 +437,8 @@ export async function withdrawRegistration(id: string) {
     await setParticipation(student, rows, {
       kind: "participation", events, confirmWithdrawal: true, expectedWithdrawals: [toPublicEvent(entry.event)],
     }, {}, session);
+    // A direct admin withdrawal cancels the entry even when leaving a team
+    // would otherwise preserve it as awaiting_team for rejoining.
+    await Registration.updateOne({ _id: entry._id }, { $set: { status: "cancelled" } }, { session });
   });
 }

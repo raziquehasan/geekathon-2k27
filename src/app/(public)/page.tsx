@@ -47,6 +47,7 @@ const faq = [
   { question: `How do I create a team for ${showcaseTitle}`, answer: <>Choose Create a Team in <Link href={registrationHref("agentic-ai")}>registration</Link>. Your confirmation shows the unique code to share with teammates.</> },
   { question: "How do I join an existing team?", answer: <>Choose Join a Team in <Link href={registrationHref("agentic-ai")}>registration</Link> and submit your details with the code from your team leader.</> },
   { question: `How many students can be on a team for ${showcaseTitle}`, answer: "Up to six members, including the team leader." },
+  { question: `How do I find teammates for ${showcaseTitle}`, answer: <>Registered students can browse teams recruiting members on the <Link href="/find-a-team">Find a Team</Link> page and apply with their registration ID. Team leaders can also open recruitment for their team through the organizers.</> },
   { question: "Can I participate individually?", answer: <>Yes. {events["dsa-challenge"].title} and {events["english-speaking"].title} are individual competitions. For a solo entry in {showcaseTitle}, create a team with yourself as the only member.</> },
   { question: `Do I need to use AI to enter ${showcaseTitle}`, answer: "AI is optional. You can use any technology that suits the problem. Bring a working MVP to demonstrate to the judges." },
   { question: "Can I participate in multiple competitions?", answer: "Yes. You can register once for each competition." },
@@ -94,6 +95,9 @@ function RegistrationActions({ state, hero = false }: { state: RegistrationState
           Manage Registration <FilePenLine size={15} aria-hidden="true" />
         </Link>
       )}
+      <Link className={"button button-quiet " + styles.secondaryButton} href="/find-a-team">
+        Find a Team <Users size={15} aria-hidden="true" />
+      </Link>
     </div>
   );
 }

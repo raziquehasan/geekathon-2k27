@@ -5,6 +5,8 @@ import Student from "@/models/Student";
 import Registration, { type StoredAcademicDetails, type StoredEvent } from "@/models/Registration";
 import Team from "@/models/Team";
 import { agenticTeamCapacity, events, institution, type EventSlug } from "./events";
+import { cutoffsFromSettings } from "./deadlines";
+import { istDeadlineLabel } from "./event-dates";
 import { ApiError, hasMongoCode } from "./http";
 import { getEventSettings } from "./public-data";
 import { legacyCombinedBranch, normalizeCollege, registrationOptions, rollNumberIdentity, semestersForCourse } from "./registration-options";
@@ -121,6 +123,10 @@ function profileAcademics(student: StudentDocument, rows: RegistrationDocument[]
 
 async function registerInTransaction({ competitions, agentic, participant }: UnifiedRegistration, session: ClientSession): Promise<RegistrationConfirmation> {
   const settings = await getEventSettings(session);
+  const cutoffs = cutoffsFromSettings(settings);
+  if (Date.now() >= cutoffs.registration) {
+    throw new ApiError(409, `Registration closed on ${istDeadlineLabel(cutoffs.registration)}.`);
+  }
   for (const event of competitions) {
     if (!settings.events[event].registrationOpen) throw new ApiError(409, `Registration for ${events[event].title} is currently closed.`);
   }
@@ -142,9 +148,13 @@ async function registerInTransaction({ competitions, agentic, participant }: Uni
     student = returning;
     rows = await Registration.find({ student: student._id }).session(session);
     const active = new Set(rows.filter((row) => row.status !== "cancelled").map((row) => toPublicEvent(row.event)));
+    const awaiting = new Set(rows.filter((row) => row.status === "awaiting_team").map((row) => toPublicEvent(row.event)));
     const duplicates = competitions.filter((event) => active.has(event));
     if (duplicates.length) {
-      throw new ApiError(409, `You already have an active registration for ${duplicates.map((event) => events[event].title).join(", ")}. Use Manage Registration to change it.`);
+      const onlyAwaiting = duplicates.every((event) => awaiting.has(event));
+      throw new ApiError(409, onlyAwaiting
+        ? `Your ${duplicates.map((event) => events[event].title).join(", ")} registration is awaiting a team. Use Find a Team or Manage Registration to join or create one.`
+        : `You already have an active registration for ${duplicates.map((event) => events[event].title).join(", ")}. Use Manage Registration to change it.`);
     }
     if (competitions.includes("agentic-ai") &&
         await Team.exists({ members: student._id, status: { $ne: "cancelled" } }).session(session)) {
@@ -164,6 +174,9 @@ async function registerInTransaction({ competitions, agentic, participant }: Uni
     }], { session });
   }
   if (agentic?.mode === "join-team") {
+    if (Date.now() >= cutoffs.joining) {
+      throw new ApiError(409, `Team joining closed on ${istDeadlineLabel(cutoffs.joining)}.`);
+    }
     team = await Team.findOneAndUpdate({
       teamCode: agentic.teamCode,
       status: { $ne: "cancelled" },

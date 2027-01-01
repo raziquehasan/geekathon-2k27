@@ -1,10 +1,10 @@
 import { apiSuccess, readBody, respond, sameOrigin } from "@/lib/http";
+import { deadlineClock } from "@/lib/deadlines";
 import { submitManagementRequest } from "@/lib/management-requests";
-import { managementClock } from "@/lib/management-types";
 import { managementRequestSchema } from "@/lib/management-validation";
 
 export async function GET() {
-  return apiSuccess(managementClock());
+  return apiSuccess(await deadlineClock());
 }
 
 export async function POST(request: Request) {

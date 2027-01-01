@@ -16,7 +16,8 @@ type EditorProps = { view: ManagementView; enabled: boolean; busy: boolean; save
 type ProfileAction = Extract<ManagementAction, { kind: "profile" }>;
 type TeamMode = "" | "join-team" | "create-team";
 
-export const participationStatus = (status: string) => status === "cancelled" ? "Withdrawn" : "Active";
+export const participationStatus = (status: string) =>
+  status === "cancelled" ? "Withdrawn" : status === "awaiting_team" ? "Awaiting team" : "Active";
 
 function StudentSearchResults({ query, onSelect, omit }: {
   query: string; onSelect: (student: StudentSearchResult) => void; omit: readonly string[];
@@ -329,6 +330,8 @@ export function TeamEditor(props: EditorProps & { enforceAvailability?: boolean 
   const [change, setChange] = useState<{ kind: "transfer-leadership" | "remove-member"; id: string; name: string }
     | { kind: "leave-team" } | null>(null);
   const team = view.team;
+  const [recruitment, setRecruitment] = useState<"closed" | "open" | "paused">(team?.recruitmentStatus ?? "closed");
+  const [recruitmentReason, setRecruitmentReason] = useState("");
   const managesTeam = !reviewing || team?.members.some((member) => member.isSelf && member.isLeader);
   const needsTransfer = team && team.members.length > 1 && team.members.some((member) => member.isSelf && member.isLeader);
 
@@ -344,6 +347,21 @@ export function TeamEditor(props: EditorProps & { enforceAvailability?: boolean 
       await save({ kind: "rename-team", teamName: teamName.data });
     } catch (reason) {
       setError(errorMessage(reason));
+    }
+  }
+
+  async function setRecruitmentStatus(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    const reason = recruitmentReason.trim();
+    try {
+      await save({
+        kind: "set-recruitment", status: recruitment,
+        ...(reason && { emergency: { reason } }),
+      });
+      setRecruitmentReason("");
+    } catch (reason_) {
+      setError(errorMessage(reason_));
     }
   }
 
@@ -376,10 +394,10 @@ export function TeamEditor(props: EditorProps & { enforceAvailability?: boolean 
 
   const confirmation = change?.kind === "leave-team" ? {
     title: "Leave this team?", action: "Leave team",
-    message: `This student will be withdrawn from ${events["agentic-ai"].title}. Their other entries and registration history will be retained.`,
+    message: `This student will leave the team and their ${events["agentic-ai"].title} registration will await a new team. Their other entries and registration history will be retained.`,
   } : change?.kind === "remove-member" ? {
     title: "Remove team member?", action: "Remove member",
-    message: `${change.name} will be withdrawn from ${events["agentic-ai"].title}. Their other entries will remain active.`,
+    message: `${change.name} will leave the team and their ${events["agentic-ai"].title} registration will await a new team. Their other entries will remain active.`,
   } : change ? {
     title: "Transfer leadership?", action: "Transfer leadership",
     message: `${change.name} will become the team leader. The existing team code will remain the same.`,
@@ -401,6 +419,31 @@ export function TeamEditor(props: EditorProps & { enforceAvailability?: boolean 
         </label>
         <button type="submit" className={styles.primary} disabled={!enabled || busy}>Rename team</button>
       </form>}
+      {managesTeam && (
+        <form className={styles.stack} onSubmit={setRecruitmentStatus} aria-label="Team recruitment">
+          <div className={local.recordSummary}>
+            <strong>Recruitment</strong>
+            <span className={styles.badge}>{team.recruitmentStatus === "open" ? "Open" : team.recruitmentStatus === "paused" ? "Paused" : "Closed"}</span>
+          </div>
+          <div className={local.searchForm}>
+            <label className={styles.field}>
+              <span>Recruitment status</span>
+              <select value={recruitment} onChange={(event) => setRecruitment(event.target.value as typeof recruitment)} disabled={!enabled || busy}>
+                <option value="closed">Closed</option>
+                <option value="open">Open</option>
+                <option value="paused">Paused</option>
+              </select>
+            </label>
+            <button type="submit" className={styles.primary} disabled={!enabled || busy || recruitment === (team.recruitmentStatus ?? "closed")}>
+              Save recruitment
+            </button>
+          </div>
+          <label className={styles.field}>
+            <span>Emergency override reason (only after the joining deadline)</span>
+            <input value={recruitmentReason} maxLength={500} onChange={(event) => setRecruitmentReason(event.target.value)} disabled={!enabled || busy} />
+          </label>
+        </form>
+      )}
       {error && <p className={styles.errorText} role="alert">{error}</p>}
       <ul className={local.recordsList} aria-label="Team members">
         {team.members.map((member) => (

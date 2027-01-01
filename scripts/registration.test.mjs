@@ -21,6 +21,7 @@ const base = `http://127.0.0.1:${port}`;
 const adminEmail = "admin@example.test";
 const adminSecret = randomUUID();
 const cutoff = Date.parse("2027-01-06T00:00:00+05:30");
+const departureCutoff = Date.parse("2027-01-05T00:00:00+05:30");
 const competitions = ["agentic-ai", "dsa-challenge", "english-speaking"];
 const storedEvents = ["agentic-ai", "dsa", "english-speaking"];
 const branches = [
@@ -103,7 +104,9 @@ test("unified registration on an isolated MongoDB replica set", { timeout: 120_0
   const clockDir = await mkdtemp(join(tmpdir(), "geekathon-registration-clock-"));
   const clockFile = join(clockDir, "time");
   const clockScript = join(clockDir, "clock.cjs");
-  await writeFile(clockFile, String(cutoff - 1));
+  // Start just before the team departure cutoff so team changes remain allowed;
+  // the editing-deadline boundary is exercised explicitly at the end.
+  await writeFile(clockFile, String(departureCutoff - 1));
   await writeFile(clockScript, `
     const fs = require("node:fs");
     const clock = process.env.GEEKATHON_ISOLATED_TEST_CLOCK;
@@ -520,7 +523,11 @@ test("unified registration on an isolated MongoDB replica set", { timeout: 120_0
     assert.deepEqual(known, { status: 202, success: true, data: null });
     assert.deepEqual(await registrations.find({ student: owner }).toArray(), before);
     const publicClock = (await (await fetch(`${base}/api/manage-registration?registrationId=${reference}`)).json()).data;
-    assert.deepEqual(publicClock, { serverNow: cutoff - 1, editingCutoff: cutoff, editingOpen: true });
+    assert.deepEqual(publicClock, {
+      serverNow: departureCutoff - 1, registrationCutoff: cutoff, editingCutoff: cutoff,
+      departureCutoff, joiningCutoff: cutoff,
+      registrationOpen: true, editingOpen: true, departureOpen: true, joiningOpen: true,
+    });
     expectStatus(await admin(`student-management/${owner}`, undefined, "GET", false), 401);
     expectStatus(await admin(`student-management/${owner}`, participation([]), "PATCH", false), 401);
     expectStatus(await admin("change-requests", undefined, "GET", false), 401);
@@ -553,14 +560,20 @@ test("unified registration on an isolated MongoDB replica set", { timeout: 120_0
     expectStatus(await requestChange(reference, "participation", { requestedEvents: [] }), 202);
     const all = await latestRequest(reference, "participation");
     expectStatus(await approve(all.id, participation([], { confirmWithdrawal: true, expectedWithdrawals: ["agentic-ai", "english-speaking"] })), 200);
-    assert.ok((await registrations.find({ student: owner }).toArray()).every((row) => row.status === "cancelled"));
+    // The Skill Issue? row is preserved as awaiting_team; every other row cancels.
+    const withdrawnRows = await registrations.find({ student: owner }).toArray();
+    assert.ok(withdrawnRows.every((row) => row.status === "cancelled" ||
+      (row.event === "agentic-ai" && row.status === "awaiting_team")));
     assert.ok(await students.findOne({ _id: owner }));
     const retired = await teams.findOne({ _id: ownerTeam._id });
     assert.equal(retired.status, "cancelled");
     assert.equal(retired.teamCode, ownerTeam.teamCode);
     assert.deepEqual(retired.createdAt, ownerTeam.createdAt);
     assert.deepEqual(retired.formerMembers, [owner]);
-    assert.equal((await registrations.findOne({ student: owner, event: "agentic-ai" })).team.toString(), ownerTeam._id.toString());
+    const awaiting = await registrations.findOne({ student: owner, event: "agentic-ai" });
+    assert.equal(awaiting.status, "awaiting_team");
+    assert.equal(awaiting.team, null);
+    assert.equal(awaiting.registrationId, before.find((row) => row.event === "agentic-ai").registrationId);
     expectStatus(await requestChange(reference, "participation", { requestedEvents: competitions }), 202);
     const rejoin = await latestRequest(reference, "participation");
     expectStatus(await approve(rejoin.id, participation(competitions, { team: { mode: "create-team", teamName: "Second Prototype Crew" } })), 200);
@@ -670,7 +683,11 @@ test("unified registration on an isolated MongoDB replica set", { timeout: 120_0
     await writeFile(clockFile, String(cutoff));
     await delay(150);
     const clock = (await (await fetch(`${base}/api/manage-registration`)).json()).data;
-    assert.deepEqual(clock, { serverNow: cutoff, editingCutoff: cutoff, editingOpen: false });
+    assert.deepEqual(clock, {
+      serverNow: cutoff, registrationCutoff: cutoff, editingCutoff: cutoff,
+      departureCutoff, joiningCutoff: cutoff,
+      registrationOpen: false, editingOpen: false, departureOpen: false, joiningOpen: false,
+    });
     expectStatus(await requestChange(reference, "profile"), 409);
     assert.deepEqual((await view(owner)).participation, prior);
     expectStatus(await approve(pending.id, participation([], {
@@ -679,10 +696,13 @@ test("unified registration on an isolated MongoDB replica set", { timeout: 120_0
     assert.ok((await view(owner)).participation.every((row) => row.status === "cancelled"));
     expectStatus(await requestChange(reference, "review"), 202);
     expectStatus(await approve((await latestRequest(reference, "review")).id), 200);
+    // With default deadlines the registration cutoff matches the editing cutoff,
+    // so new registrations are closed at exactly this instant.
     const newRegistration = await register(submission("new-after-editing-cutoff", {
       rollNumberInput: { mode: "generated", studentNumber: "97" },
     }));
-    expectStatus(newRegistration, 201);
+    expectStatus(newRegistration, 409);
+    assert.match(newRegistration.message, /Registration closed/);
     const exportCsv = await (await fetch(`${base}/api/admin/registrations/export?status=cancelled`, { headers })).text();
     assert.match(exportCsv, /"Withdrawn"/);
     assert.doesNotMatch(exportCsv, /"Active"/);

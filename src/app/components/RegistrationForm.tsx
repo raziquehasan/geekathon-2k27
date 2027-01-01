@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type HTMLInputTypeAttribute } from "react"
 import Link from "next/link";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
-import { ArrowRight, CircleCheck, Copy, FilePenLine, LoaderCircle } from "lucide-react";
+import { ArrowRight, CircleCheck, Copy, FilePenLine, LoaderCircle, Users } from "lucide-react";
 import { events, eventSlugs, type EventSlug } from "@/lib/events";
 import { generateRollNumber, registrationOptions, rollNumberPrefix, semestersForCourse } from "@/lib/registration-options";
 import { unifiedRegistrationSchema } from "@/lib/validation";
@@ -72,9 +72,16 @@ function Confirmation({ result }: { result: RegistrationConfirmation }) {
           <p>Share this code with teammates. They can select <strong>{events["agentic-ai"].title}</strong> and choose Join a Team on the registration form.</p>
         </div>
       )}
-      <Link className="button button-quiet justify-self-start" href="/manage-registration">
-        Manage Registration <FilePenLine size={16} aria-hidden="true" />
-      </Link>
+      <div className="flex flex-wrap items-center gap-3">
+        <Link className="button button-quiet justify-self-start" href="/manage-registration">
+          Manage Registration <FilePenLine size={16} aria-hidden="true" />
+        </Link>
+        {result.registrations.some(({ event }) => event === "agentic-ai") && (
+          <Link className="button button-quiet" href="/find-a-team">
+            Find a Team <Users size={16} aria-hidden="true" />
+          </Link>
+        )}
+      </div>
     </div>
   );
 }

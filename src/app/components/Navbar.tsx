@@ -9,6 +9,7 @@ import { ArrowRight, ArrowUpRight, Menu, X } from "lucide-react";
 const links = [
   ["/", "Home"],
   ["/events", "Events"],
+  ["/find-a-team", "Find a Team"],
   ["/#core-team", "Team"],
   ["/#prizes", "Rewards"],
   ["/problem-statements", "Problem Statements"],

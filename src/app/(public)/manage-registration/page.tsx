@@ -15,6 +15,12 @@ export default function ManageRegistrationPage() {
         title="Manage Registration"
         description="Ask the organizers to review your registration, update your student details, or change your competitions or Skill Issue? team."
       />
+      <section className="shell-width page-gutter" aria-label="Manage registration shortcuts">
+        <p className="section-copy">
+          Registered for {"Skill Issue?"} and looking for a team?{" "}
+          <a className="text-link" href="/find-a-team">Browse teams recruiting members</a>.
+        </p>
+      </section>
       <RegistrationChangeForm />
     </>
   );

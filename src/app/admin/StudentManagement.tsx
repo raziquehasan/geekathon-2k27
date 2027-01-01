@@ -24,6 +24,7 @@ const requestCategories = {
   profile: "Update personal details",
   participation: "Change event participation",
   team: "Manage a team",
+  recruitment: "Team recruitment",
   review: "Review registration details",
 };
 const requestStatuses = { pending: "Pending verification", applied: "Completed", declined: "Declined" };
@@ -164,12 +165,61 @@ function VerifyRequest({ request, studentId, busy, approve }: {
           enabled={enabled} busy={busy} save={save} enforceAvailability reviewing />
       )}
       {request.category === "team" && <TeamEditor key={request.id} view={view} enabled={enabled} busy={busy} save={save} enforceAvailability reviewing />}
+      {request.category === "recruitment" && request.recruitmentAction && (
+        <RecruitmentResolution key={request.id} request={request} view={view} enabled={enabled} busy={busy} approve={approve} />
+      )}
       {request.category === "review" && (
         <div className={styles.actions}>
           <button className={styles.primary} type="button" disabled={!enabled || busy} onClick={completeReview}>Complete verified review</button>
         </div>
       )}
       {error && <p className={styles.errorText} role="alert">{error}</p>}
+    </div>
+  );
+}
+
+const recruitmentLabels = { open: "Open recruitment", pause: "Pause recruitment", resume: "Resume recruitment" } as const;
+
+function RecruitmentResolution({ request, view, enabled, busy, approve }: {
+  request: ChangeRequestRow; view: ManagementView; enabled: boolean; busy: boolean;
+  approve: (action?: ManagementAction) => Promise<void>;
+}) {
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+  const action = request.recruitmentAction;
+  if (!action) return null;
+  const status = action === "pause" ? "paused" : "open";
+  const current = view.team?.recruitmentStatus ?? "closed";
+
+  async function apply() {
+    setError("");
+    try {
+      await approve({
+        kind: "set-recruitment", status,
+        ...(reason.trim() && { emergency: { reason: reason.trim() } }),
+      });
+    } catch (reason_) {
+      setError(errorMessage(reason_));
+    }
+  }
+
+  return (
+    <div className={styles.stack} aria-label="Recruitment request resolution">
+      <p><strong>Requested change:</strong> {recruitmentLabels[action]}</p>
+      <p className={styles.muted}>
+        Current recruitment status: {current === "open" ? "Open" : current === "paused" ? "Paused" : "Closed"}.
+        {" "}Only the verified team leader may change recruitment. After the joining deadline, record an emergency reason to override.
+      </p>
+      <label className={styles.field}>
+        <span>Emergency override reason (optional before the deadline, required after)</span>
+        <input value={reason} maxLength={500} onChange={(event) => setReason(event.target.value)} disabled={!enabled || busy} />
+      </label>
+      {error && <p className={styles.errorText} role="alert">{error}</p>}
+      <div className={styles.actions}>
+        <button className={styles.primary} type="button" disabled={!enabled || busy || !view.team} onClick={apply}>
+          Verify and apply recruitment change
+        </button>
+      </div>
     </div>
   );
 }
@@ -209,6 +259,10 @@ function RequestDetails({ request, complete, onClose }: {
       {request.requestedEvents && <div>
         <strong>Requested events</strong>
         <p className={styles.muted}>{request.requestedEvents.map((slug) => events[slug].title).join(", ") || "Withdraw from all events"}</p>
+      </div>}
+      {request.recruitmentAction && <div>
+        <strong>Requested recruitment change</strong>
+        <p className={styles.muted}>{recruitmentLabels[request.recruitmentAction]}</p>
       </div>}
       {pending && (
         <>
