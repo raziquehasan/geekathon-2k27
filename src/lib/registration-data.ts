@@ -2,12 +2,12 @@ import { randomBytes } from "node:crypto";
 import type { ClientSession, Types } from "mongoose";
 import connectDB from "@/lib/mongodb";
 import Student from "@/models/Student";
-import Registration, { type StoredEvent } from "@/models/Registration";
+import Registration, { type StoredAcademicDetails, type StoredEvent } from "@/models/Registration";
 import Team from "@/models/Team";
 import { agenticTeamCapacity, events, institution, type EventSlug } from "./events";
 import { ApiError, hasMongoCode } from "./http";
 import { getEventSettings } from "./public-data";
-import { normalizeCollege, rollNumberIdentity } from "./registration-options";
+import { legacyCombinedBranch, normalizeCollege, registrationOptions, rollNumberIdentity, semestersForCourse } from "./registration-options";
 import type { Participant, UnifiedRegistration } from "./validation";
 
 export const toStoredEvent = (event: EventSlug): StoredEvent => event === "dsa-challenge" ? "dsa" : event;
@@ -82,10 +82,41 @@ export type RegistrationConfirmation = {
   rollNumber: string;
   registrations: { event: EventSlug; registrationId: string }[];
   team?: { teamName: string; teamCode: string };
+  matchedExisting?: boolean;
 };
 
 function randomCode(bytes: number) {
   return randomBytes(bytes).toString("hex").toUpperCase();
+}
+
+type StudentDocument = { _id: Types.ObjectId; fullName: string; rollNumber: string; phone: string;
+  course?: string; branch: string; batch?: string; semester?: number };
+type RegistrationDocument = { _id: Types.ObjectId; event: StoredEvent; registrationId: string;
+  status?: string; academics?: Partial<StoredAcademicDetails> | null; createdAt: Date };
+
+// Academic details for a new registration row belonging to an existing student.
+// Stored student fields win; the most recent registration fills gaps. Nothing is
+// written back to the student record.
+function profileAcademics(student: StudentDocument, rows: RegistrationDocument[]) {
+  const latest = rows.reduce<RegistrationDocument | undefined>((newest, row) =>
+    !newest || row.createdAt > newest.createdAt ? row : newest, undefined)?.academics;
+  const course = student.course ?? latest?.course;
+  const semester = student.semester !== undefined && student.semester !== null ? String(student.semester) : latest?.semester;
+  const batch = student.batch ?? latest?.batch;
+  const academics: Partial<StoredAcademicDetails> = {};
+  if (course && (registrationOptions.course as readonly string[]).includes(course)) {
+    academics.course = course as StoredAcademicDetails["course"];
+  }
+  if ([...registrationOptions.branch, legacyCombinedBranch].includes(student.branch)) {
+    academics.branch = student.branch as StoredAcademicDetails["branch"];
+  }
+  if (batch && (registrationOptions.batch as readonly string[]).includes(batch)) {
+    academics.batch = batch as StoredAcademicDetails["batch"];
+  }
+  if (semester && semestersForCourse(course).includes(semester)) {
+    academics.semester = semester as StoredAcademicDetails["semester"];
+  }
+  return academics;
 }
 
 async function registerInTransaction({ competitions, agentic, participant }: UnifiedRegistration, session: ClientSession): Promise<RegistrationConfirmation> {
@@ -96,10 +127,32 @@ async function registerInTransaction({ competitions, agentic, participant }: Uni
 
   const { course, branch, batch, semester } = participant;
   const { collegeKey, rollNumberKey, emailMatch, rollMatches } = await matchingStudents(participant, session);
-  if (emailMatch || rollMatches.length) {
-    throw new ApiError(409, "These details could not be used for a new registration. Use Manage Registration to request changes to an existing entry.");
+  // A returning student may add competitions directly only when the submission
+  // reproduces the stored email, roll number identity and phone number. Any
+  // weaker match stays on the organizer-reviewed Manage Registration path.
+  const returning = rollMatches.length === 1 && emailMatch && rollMatches[0]._id.equals(emailMatch._id) &&
+    emailMatch.phone === participant.phone ? emailMatch : null;
+  if (!returning && (emailMatch || rollMatches.length)) {
+    throw new ApiError(409, "These details match an existing registration but could not be verified. Use Manage Registration to add competitions or request changes.");
   }
-  const [student] = await Student.create([{ ...participant, semester: Number(semester), collegeKey, rollNumberKey }], { session });
+
+  let student: StudentDocument;
+  let rows: RegistrationDocument[] = [];
+  if (returning) {
+    student = returning;
+    rows = await Registration.find({ student: student._id }).session(session);
+    const active = new Set(rows.filter((row) => row.status !== "cancelled").map((row) => toPublicEvent(row.event)));
+    const duplicates = competitions.filter((event) => active.has(event));
+    if (duplicates.length) {
+      throw new ApiError(409, `You already have an active registration for ${duplicates.map((event) => events[event].title).join(", ")}. Use Manage Registration to change it.`);
+    }
+    if (competitions.includes("agentic-ai") &&
+        await Team.exists({ members: student._id, status: { $ne: "cancelled" } }).session(session)) {
+      throw new ApiError(409, "You already belong to a team. Use Manage Registration to change your Skill Issue? team.");
+    }
+  } else {
+    [student] = await Student.create([{ ...participant, semester: Number(semester), collegeKey, rollNumberKey }], { session });
+  }
 
   let team: { _id: Types.ObjectId; teamName: string; teamCode: string } | null = null;
   if (agentic?.mode === "create-team") {
@@ -121,21 +174,37 @@ async function registerInTransaction({ competitions, agentic, participant }: Uni
       throw exists ? new ApiError(409, "This team already has six members.") : new ApiError(404, "No active team matches that code.");
     }
   }
-  const registrations = competitions.map((event) => ({ event, registrationId: `GK27-${randomCode(7)}` }));
-  const academics = { course, branch, batch, semester };
-  await Registration.insertMany(registrations.map(({ event, registrationId }) => ({
-    student: student._id,
-    event: toStoredEvent(event),
-    registrationId,
-    rollNumber: participant.rollNumber,
-    team: event === "agentic-ai" ? team?._id : null,
-    academics,
-  })), { session });
+
+  const byEvent = new Map(rows.map((row) => [toPublicEvent(row.event), row]));
+  const added = competitions.filter((event) => !byEvent.has(event));
+  const fresh = added.map((event) => ({ event, registrationId: `GK27-${randomCode(7)}` }));
+  const academics = returning ? profileAcademics(student, rows) : { course, branch, batch, semester };
+  if (fresh.length) {
+    await Registration.insertMany(fresh.map(({ event, registrationId }) => ({
+      student: student._id,
+      event: toStoredEvent(event),
+      registrationId,
+      rollNumber: student.rollNumber,
+      team: event === "agentic-ai" ? team?._id : null,
+      academics,
+    })), { session });
+  }
+  const registrationIds = new Map(fresh.map(({ event, registrationId }) => [event, registrationId]));
+  for (const event of competitions) {
+    const existing = byEvent.get(event);
+    if (!existing) continue;
+    await Registration.updateOne({ _id: existing._id }, {
+      $set: { status: "registered", ...(event === "agentic-ai" && team ? { team: team._id } : {}) },
+    }, { session });
+    registrationIds.set(event, existing.registrationId);
+  }
+  const registrations = competitions.map((event) => ({ event, registrationId: registrationIds.get(event)! }));
   return {
-    fullName: participant.fullName,
-    rollNumber: participant.rollNumber,
+    fullName: student.fullName,
+    rollNumber: student.rollNumber,
     registrations,
     ...(team && { team: { teamName: team.teamName, teamCode: team.teamCode } }),
+    ...(returning && { matchedExisting: true }),
   };
 }
 

@@ -207,7 +207,7 @@ test("unified registration on an isolated MongoDB replica set", { timeout: 120_0
     expectStatus(await register(submission("legacy-retry", { batch: "2026" })), 409);
   });
 
-  await t.test("deduplicates concurrent requests and routes existing students to organizer review", async () => {
+  await t.test("deduplicates concurrent requests and rejects identities that fail verification", async () => {
     const [generated, manual] = await Promise.all([
       register(submission("race-generated", { competitions: ["dsa-challenge", "english-speaking"] })),
       register(submission("race-manual", { branch: "Electrical Engineering", rollNumberInput: { mode: "manual", rollNumber: "090 - 23" }, competitions: ["dsa-challenge", "english-speaking"] })),
@@ -245,6 +245,110 @@ test("unified registration on an isolated MongoDB replica set", { timeout: 120_0
     const knownRoll = { rollNumberInput: { mode: "generated", studentNumber: "92" } };
     expectStatus(await register(submission("known-duplicate", knownRoll)), 409);
     expectStatus(await register(submission("known-diploma", { ...knownRoll, course: "Diploma" })), 201);
+  });
+
+  await t.test("lets verified returning students add remaining competitions without duplicating records", async () => {
+    const storedEvent = (slug) => storedEvents[competitions.indexOf(slug)];
+    const agenticFor = (event, index) => event === "agentic-ai"
+      ? { agentic: { mode: "create-team", teamName: `Pair Crew ${index}` } } : {};
+    const pairs = [
+      ["dsa-challenge", "english-speaking"], ["dsa-challenge", "agentic-ai"],
+      ["english-speaking", "dsa-challenge"], ["english-speaking", "agentic-ai"],
+      ["agentic-ai", "dsa-challenge"], ["agentic-ai", "english-speaking"],
+    ];
+    for (const [index, [first, second]] of pairs.entries()) {
+      const label = `returning-${index}`;
+      const digits = String(10 + index);
+      const roll = { rollNumberInput: { mode: "generated", studentNumber: digits } };
+      expectStatus(await register(submission(label, { ...roll, competitions: [first], ...agenticFor(first, index) })), 201);
+      const extra = await register(submission(label, {
+        ...roll, competitions: [second], ...agenticFor(second, index), fullName: "Ignored Name Change",
+      }));
+      expectStatus(extra, 201);
+      assert.equal(extra.data.matchedExisting, true);
+      assert.equal(extra.data.fullName, "Test Student");
+      assert.equal(await students.countDocuments({ email: `${label}@example.test` }), 1);
+      const student = await students.findOne({ email: `${label}@example.test` });
+      assert.equal(student.fullName, "Test Student");
+      const active = await registrations.find({ student: student._id, status: { $ne: "cancelled" } }).toArray();
+      assert.deepEqual(active.map((row) => row.event).sort(), [storedEvent(first), storedEvent(second)].sort());
+      assert.equal(new Set(active.map((row) => row.registrationId)).size, 2);
+      assert.ok(active.every((row) => row.rollNumber === `0${digits}/23`));
+    }
+
+    const first = await students.findOne({ email: "returning-0@example.test" });
+    const english = await registrations.findOne({ student: first._id, event: "english-speaking" });
+    expectStatus(await manage(first._id, participation(["dsa-challenge"], {
+      confirmWithdrawal: true, expectedWithdrawals: ["english-speaking"],
+    })), 200);
+    assert.equal((await registrations.findOne({ _id: english._id })).status, "cancelled");
+    const rejoin = await register(submission("returning-0", {
+      rollNumberInput: { mode: "generated", studentNumber: "10" }, competitions: ["english-speaking"],
+    }));
+    expectStatus(rejoin, 201);
+    assert.equal(rejoin.data.matchedExisting, true);
+    assert.equal(rejoin.data.registrations[0].registrationId, english.registrationId);
+    assert.equal((await registrations.findOne({ _id: english._id })).status, "registered");
+
+    expectStatus(await register(submission("returning-0", {
+      rollNumberInput: { mode: "generated", studentNumber: "10" }, competitions: ["agentic-ai"],
+      agentic: { mode: "create-team", teamName: "Third Event Crew" },
+    })), 201);
+    assert.equal(await registrations.countDocuments({ student: first._id, status: { $ne: "cancelled" } }), 3);
+
+    const duplicate = await register(submission("returning-1", {
+      rollNumberInput: { mode: "generated", studentNumber: "11" }, competitions: ["dsa-challenge"],
+    }));
+    expectStatus(duplicate, 409);
+    assert.match(duplicate.message, /already have an active registration.*Arey Arrey Array/);
+    for (const mismatch of [
+      { phone: "9000000001" },
+      { email: "returning-1-impersonator@example.test" },
+      { rollNumberInput: { mode: "generated", studentNumber: "12" } },
+    ]) {
+      expectStatus(await register(submission("returning-1", {
+        rollNumberInput: { mode: "generated", studentNumber: "11" }, competitions: ["english-speaking"], ...mismatch,
+      })), 409);
+    }
+    const concurrent = await Promise.all([0, 1].map(() => register(submission("returning-1", {
+      rollNumberInput: { mode: "generated", studentNumber: "11" }, competitions: ["english-speaking"],
+    }))));
+    assert.deepEqual(concurrent.map((result) => result.status).sort(), [201, 409]);
+    assert.equal(await registrations.countDocuments({
+      student: (await students.findOne({ email: "returning-1@example.test" }))._id, event: "english-speaking",
+    }), 1);
+
+    const legacy = new ObjectId();
+    await students.insertOne({
+      _id: legacy, fullName: "Legacy Returnee", email: "legacy-returnee@example.test", phone: "9000000000",
+      college: "MACET", branch: branches[0][0], rollNumber: "020/23",
+    });
+    await registrations.insertOne({
+      student: legacy, event: "dsa", registrationId: "GK27-LEGACY-RETURN", status: "registered",
+      rollNumber: "020/23", academics: { course: "B.Tech", branch: branches[0][0], batch: "2023", semester: "5" },
+      createdAt: new Date(),
+    });
+    const legacyJoin = await register(submission("legacy-returnee", {
+      rollNumberInput: { mode: "generated", studentNumber: "20" }, competitions: ["english-speaking"],
+    }));
+    expectStatus(legacyJoin, 201);
+    assert.equal(legacyJoin.data.matchedExisting, true);
+    const legacyRow = await registrations.findOne({ student: legacy, event: "english-speaking" });
+    assert.equal(legacyRow.rollNumber, "020/23");
+    assert.equal(legacyRow.academics.course, "B.Tech");
+    assert.equal(await students.countDocuments({ email: "legacy-returnee@example.test" }), 1);
+
+    const teamed = await students.findOne({ email: "returning-2@example.test" });
+    await teams.insertOne({
+      teamName: "Unlinked Crew", teamCode: "UNLINKED1", leader: teamed._id, members: [teamed._id],
+      status: "active", createdAt: new Date(),
+    });
+    const teamedAttempt = () => register(submission("returning-2", {
+      rollNumberInput: { mode: "generated", studentNumber: "12" }, competitions: ["agentic-ai"],
+      agentic: { mode: "create-team", teamName: "Should Not Create" },
+    }));
+    expectStatus(await teamedAttempt(), 409);
+    assert.match((await teamedAttempt()).message, /already belong to a team/);
   });
 
   await t.test("joins teams, limits concurrent membership, and rolls back failed writes", async () => {
