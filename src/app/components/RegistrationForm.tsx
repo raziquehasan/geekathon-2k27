@@ -54,6 +54,7 @@ function Confirmation({ result }: { result: RegistrationConfirmation }) {
       <CircleCheck size={42} aria-hidden="true" />
       <h2 ref={title} tabIndex={-1}>Registration confirmed</h2>
       <p><strong>{result.fullName}</strong> · Roll number <strong>{result.rollNumber}</strong></p>
+      {result.matchedExisting && <p>These competitions were added to your existing registration.</p>}
       <p>Save your registration IDs for reference.</p>
       <dl className="confirmation-list">
         {result.registrations.map(({ event, registrationId }) => (
