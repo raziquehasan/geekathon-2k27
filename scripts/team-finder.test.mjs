@@ -9,13 +9,18 @@ import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { SignJWT } from "jose";
 import mongoose from "mongoose";
+import { assertIsolatedTestDatabase } from "./isolated-test-db.mjs";
 
 const require = createRequire(import.meta.url);
 const { MongoClient } = mongoose.mongo;
 const mongoHost = process.env.GEEKATHON_TEST_MONGO_HOST ?? "127.0.0.1:27197";
-assert.match(mongoHost, /^127\.0\.0\.1:\d+$/, "Use a loopback-only MongoDB replica set for team finder tests.");
 const databaseName = `geekathon_tf_${randomUUID().replaceAll("-", "")}`;
-const uri = `mongodb://${mongoHost}/${databaseName}?directConnection=true`;
+// Fail fast unless explicitly confirmed as a disposable loopback database.
+// The URI is constructed here — never sourced from MONGODB_URI.
+const uri = assertIsolatedTestDatabase(
+  `mongodb://${mongoHost}/${databaseName}?directConnection=true`,
+  { label: "team-finder.test.mjs" },
+).uri;
 const port = process.env.GEEKATHON_TEST_PORT ?? "32198";
 const base = `http://127.0.0.1:${port}`;
 const adminEmail = "admin@example.test";

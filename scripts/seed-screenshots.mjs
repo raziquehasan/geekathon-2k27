@@ -1,13 +1,18 @@
 // Seeds an isolated screenshot database and serves the production build.
-// Synthetic data only — never point this at a shared or production database.
-import assert from "node:assert/strict";
+// Synthetic data only — the dropDatabase() below is guarded by
+// scripts/isolated-test-db.mjs and requires
+// GEEKATHON_ISOLATED_TEST_DB=disposable-local-only plus a loopback URI.
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import mongoose from "mongoose";
+import { assertIsolatedTestDatabase } from "./isolated-test-db.mjs";
 
 const require = createRequire(import.meta.url);
 const { MongoClient, ObjectId } = mongoose.mongo;
-const uri = "mongodb://127.0.0.1:27197/geekathon_shots?directConnection=true";
+const uri = assertIsolatedTestDatabase(
+  "mongodb://127.0.0.1:27197/geekathon_shots?directConnection=true",
+  { label: "seed-screenshots.mjs" },
+).uri;
 const port = process.env.SHOT_PORT ?? "32200";
 const base = `http://127.0.0.1:${port}`;
 
